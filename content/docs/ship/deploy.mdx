@@ -1,0 +1,160 @@
+---
+title: Deploy to AWS
+description: Run a saved harness version on a server in your own AWS account, behind an HTTPS endpoint with API keys.
+---
+
+A deployment runs one environment of a harness (dev, staging or production) on a server in your AWS account. OpenHarness builds the agent, creates the server and everything around it, gives it an HTTPS address, and keeps it up to date when you ship new versions. For the model behind it, see [Deployments](/concepts/deployments).
+
+## Before you start
+
+- A [verified AWS connection](/ship/connect-aws).
+- A harness with at least one **saved version**. Deployments run versions, never the draft.
+- A role that can deploy: developers can deploy to dev and staging; production needs an owner or admin.
+- A default VPC in the region you pick, whose subnets give new instances a public IP address. New AWS accounts have one in every region.
+
+## Create a deployment
+
+<Steps>
+<Step>
+
+Open **Deployments** and select **New deployment** (or start from the harness page).
+
+</Step>
+<Step>
+
+Choose what to run:
+
+- **Harness**: only harnesses with a saved version are listed.
+- **Environment**: dev, staging or production. Each environment of a harness has at most one deployment, so environments that are already deployed are disabled.
+- **Version**: the version this environment should run. If the environment points at another version, deploying points it at this one first, the same as **Promote** on the harness page. See [Versions and environments](/concepts/versions-and-environments).
+
+</Step>
+<Step>
+
+Choose where it runs:
+
+- **Cloud account**: one of your verified connections.
+- **Region**: starts at the connection's default region. The app offers `us-east-1`, `us-east-2`, `us-west-2`, `ca-central-1`, `eu-west-1`, `eu-west-2`, `eu-central-1`, `eu-north-1`, `ap-south-1`, `ap-southeast-1`, `ap-southeast-2`, `ap-northeast-1` and `sa-east-1`.
+- **Server size**: one of the instance types below.
+
+| Instance type | vCPU | Memory | Processor |
+|---|---|---|---|
+| `t4g.micro` | 2 | 1 GB | ARM (Graviton) |
+| `t4g.small` (default) | 2 | 2 GB | ARM (Graviton) |
+| `t4g.medium` | 2 | 4 GB | ARM (Graviton) |
+| `t3.micro` | 2 | 1 GB | x86-64 |
+| `t3.small` | 2 | 2 GB | x86-64 |
+| `t3.medium` | 2 | 4 GB | x86-64 |
+
+OpenHarness builds the matching binary for the processor. The form shows an **Estimated AWS cost** for the size and region; see [Costs](/ship/costs).
+
+</Step>
+<Step>
+
+Select **Deploy**. The deployment is queued, and the app shows its **first API key**.
+
+</Step>
+</Steps>
+
+<Callout type="warn">
+  Copy the API key now. It's shown once; OpenHarness keeps only its hash. Callers need it to reach the endpoint. You can create more keys later; see [API keys](/ship/api-keys).
+</Callout>
+
+Select **Follow its progress** to watch it. The page refreshes itself while the deployment is changing. A first deployment usually takes a few minutes.
+
+## What gets created in your account
+
+Everything is created by the connection's role, in the region you picked, and tagged with:
+
+- `openharness:connection`: the connection's ID;
+- `openharness:deployment`: the deployment's ID;
+- `openharness:org`: your organization's ID;
+- `Name`: `openharness-<name>`.
+
+| Resource | Name | What it's for |
+|---|---|---|
+| Secrets Manager secret | `openharness/<id>/<name>/platform` | Managed by OpenHarness: the hashes of your endpoint API keys, and the agent's heartbeat address and token. Don't edit it. |
+| Secrets Manager secret | `openharness/<id>/<name>/env` | Your model keys. Created empty; see [Model keys](/ship/model-keys). |
+| IAM role and instance profile | `oh-<name>`, path `/openharness/<id>/` | Lets the server read those two secrets, and nothing else. |
+| Security group | `oh-<name>` | Allows ports 443 (HTTPS) and 80 (for the certificate) in, all traffic out. |
+| Launch template | `oh-<name>` | Only tags the network interface AWS creates with the server. |
+| EC2 instance | `openharness-<name>` | Amazon Linux 2023 on the size you chose, with a 20 GB encrypted gp3 disk. Instance metadata is IMDSv2 only. |
+
+`<name>` is the deployment's name (see the endpoint below) and `<id>` is the connection's short ID.
+
+On first boot the server downloads two programs and checks each against a pinned hash before it runs: the agent, built and signed by OpenHarness for this version, and [Caddy](https://caddyserver.com), which gets a Let's Encrypt certificate and forwards HTTPS to the agent. Both run as unprivileged system services. No secrets are written to disk or put in the launch configuration; the agent reads its two secrets with the instance role, and re-reads them every 5 minutes.
+
+<Callout type="info">
+  If your connection's stack is older than launch templates, the deploy goes ahead without one and only the network interface stays untagged. The deployment's events say so. [Update the stack](/ship/connect-aws#update-the-stack) to fix it for the next server.
+</Callout>
+
+## The endpoint
+
+Each deployment gets an HTTPS address:
+
+```text
+https://<name>.run.openharness.tech/v1
+```
+
+`<name>` is made from the harness name, the environment (left out for production), and a short random suffix, for example `support-bot-staging-k3q7d` or `support-bot-x2m4a`. It stays the same for the life of the deployment, through updates, restarts, resizes and pauses.
+
+The agent behind it speaks the [agent API](/reference/agent-api). Every request needs one of the deployment's API keys:
+
+```bash
+curl https://support-bot-x2m4a.run.openharness.tech/v1/chat/completions \
+  -H "Authorization: Bearer $OPENHARNESS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"agent","messages":[{"role":"user","content":"hi"}]}'
+```
+
+A deployed agent always requires API keys, whatever auth mode the spec sets. It also needs its model keys before it can answer; until then it reports **not ready**. Set them next: [Model keys](/ship/model-keys).
+
+## Statuses
+
+| Status | Meaning |
+|---|---|
+| `pending` | Queued. A change is waiting to start. |
+| `provisioning` | Building the agent and creating the first server. |
+| `updating` | A new server is taking over: an update, roll back, restart, resize or retry. |
+| `pausing` | Stopping the server. |
+| `resuming` | Starting the server again. |
+| `active` | Running and serving requests. |
+| `paused` | The server is stopped. The disk, secrets and keys are kept. |
+| `failed` | A step failed. The page says which one and why. |
+| `destroying` | Removing everything from your AWS account. |
+| `destroyed` | Removed. Nothing is left in your account. |
+
+While a change runs, the page header shows what's happening, such as "Building the agent" or "Waiting for the agent to answer". The **Events** tab keeps a history of every change, who made it, and when.
+
+## When a deployment fails
+
+A failed deployment shows what went wrong, which step failed, and the error from AWS. The steps are:
+
+- **Preparing the deployment**
+- **Signing in to your cloud account**
+- **Building the agent**
+- **Creating resources in your cloud account**
+- **Setting up the endpoint address**
+- **Waiting for the agent to start** (it has 10 minutes to answer)
+- **Removing resources**, **Pausing** or **Resuming**
+
+The app recognizes common causes:
+
+- **Missing permission in your cloud account.** The role doesn't allow an action. It shows the denied action and resource. [Update the stack](/ship/connect-aws#update-the-stack) with the latest template, then retry.
+- **Your cloud account hit a limit.** For example, an EC2 vCPU quota. Ask AWS for a higher limit in Service Quotas, pick a smaller server, or remove deployments you don't need, then retry.
+- **That server size isn't available there right now.** Remove the deployment and deploy again with another size or region.
+
+Select **Retry** to run the failed step again. Every step is safe to repeat, so a retry continues from whatever already exists in your account. If a removal, pause or resume failed, Retry repeats that.
+
+When an update fails, the previous server keeps serving if it was still running. See [Manage a deployment](/ship/manage).
+
+<Callout type="info">
+  A failed deployment can still leave resources in your account, such as its secrets, which cost a little. Retry it, or remove it to stop all charges.
+</Callout>
+
+## Next steps
+
+- [Model keys](/ship/model-keys): give the agent its model provider key.
+- [API keys](/ship/api-keys): create a key per caller.
+- [Manage a deployment](/ship/manage): update, roll back, pause, resize and remove.
+- [Metrics](/operate/metrics) and [Alerts](/operate/alerts): watch it run.

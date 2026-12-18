@@ -1,0 +1,74 @@
+---
+title: Sign-in and account security
+description: Email and password, Google and GitHub, passkeys, two-factor authentication and sessions.
+---
+
+Manage how you sign in from **Account settings** (your name at the bottom of the sidebar).
+
+## Email and password
+
+Sign up at [app.openharness.tech/sign-up](https://app.openharness.tech/sign-up) with your name, email and a password.
+
+- **Passwords need at least 12 characters** (and at most 128).
+- **Breached passwords are refused.** A password that appears in a known data breach can't be used. The check sends only a short prefix of a hash of the password, never the password itself.
+- **Verify your email.** We send a link that works for 24 hours. You can't sign in until you open it. If you sign in before verifying, we send a fresh link.
+
+Forgot your password? Use **Forgot your password?** on the sign-in page. The reset link works for 1 hour, and resetting signs you out on every other device.
+
+## Google and GitHub
+
+Select **Continue with Google** or **Continue with GitHub** on the sign-in or sign-up page.
+
+If you already have an account with the same email address, the Google or GitHub sign-in is added to it only when both are true:
+
+- Google or GitHub confirms that the email address is verified, and
+- your OpenHarness account's email address is verified.
+
+Otherwise the accounts aren't linked. This stops someone from taking over your account with a Google or GitHub account that carries your address but was never verified.
+
+If you sign in only with Google or GitHub and want a password as well, use **Forgot your password?** with your email address to set one.
+
+## Passkeys
+
+Under **Passkeys**, add a passkey to sign in with Touch ID, Face ID, Windows Hello or a security key instead of a password. Then use **Sign in with a passkey** on the sign-in page. You can add several and remove any of them.
+
+## Two-factor authentication
+
+Two-factor authentication protects password sign-in with a code from an authenticator app such as 1Password, Google Authenticator or Authy. You need a password on your account to turn it on.
+
+<Steps>
+  <Step>
+    Under **Two-factor authentication**, select **Set up two-factor** and confirm your password.
+  </Step>
+  <Step>
+    Scan the QR code with your authenticator app, or enter the key by hand (**Copy key**).
+  </Step>
+  <Step>
+    Enter the 6-digit code the app shows and select **Turn on**.
+  </Step>
+  <Step>
+    Save your **backup codes** somewhere safe. You get 10. Each works once, if you lose your device. They aren't shown again.
+  </Step>
+</Steps>
+
+When you sign in with your password, you're then asked for the 6-digit code, or a backup code. Check **Trust this device for 30 days** to skip the code on that device for 30 days.
+
+To turn two-factor off, confirm your password. Your backup codes stop working.
+
+## Where you're signed in
+
+**Where you're signed in** lists your sessions by browser and operating system, with when each started. Sign out any other device, or use **Sign out everywhere else**. A device you sign out stops working within 5 minutes.
+
+A session lasts 14 days and is renewed while you use the app. Leave **Keep me signed in on this device** unchecked when you sign in on a shared computer.
+
+## Change your email or password
+
+- **Email:** enter the new address under **Email**. We send a link to your current address first; the change happens once you approve it there.
+- **Password:** enter your current and new password under **Password**. Changing it signs you out on every other device.
+
+## Other protections
+
+- Password sign-in attempts are limited to 5 a minute, and two-factor codes to 5 a minute.
+- Signing up with an address that already has an account shows the same screen as a new sign-up, and the owner of that address gets an email instead. So the form doesn't reveal who has an account.
+
+See also [Security](/security).

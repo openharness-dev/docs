@@ -1,0 +1,287 @@
+---
+title: Agent API
+description: The HTTP API every OpenHarness agent serves, downloaded or deployed. OpenAI-compatible chat completions, models, health and readiness.
+---
+
+Every agent, whether you [downloaded](/ship/download) it or [deployed](/ship/deploy) it, serves the same HTTP API. The chat endpoint is compatible with OpenAI's Chat Completions API, so the OpenAI SDKs and other OpenAI-compatible clients work by changing the base URL.
+
+## Base URL
+
+| Where it runs | Base URL |
+|---|---|
+| Downloaded binary | `http://127.0.0.1:8080/v1` by default. The host and port come from the spec, `--host`, `--port` or `PORT`. |
+| Deployment | `https://<name>.run.openharness.tech/v1`, shown on the deployment's page. |
+
+## Endpoints
+
+| Method and path | Auth | What it does |
+|---|---|---|
+| `POST /v1/chat/completions` | Yes | Runs one turn of the agent. Streaming and non-streaming. |
+| `GET /v1/models` | Yes | Lists the one model this agent serves. |
+| `GET /v1/models/{id}` | Yes | Returns that model, or `404` if the ID isn't this agent's. |
+| `GET /v1/harness` | Yes | Describes the running agent: its spec with inline model keys removed, and its tool names. |
+| `GET /healthz` | No | Liveness: the process is up. |
+| `GET /readyz` | No | Readiness: the agent can serve requests right now. |
+
+## Authentication
+
+When API keys are on, send a key as a bearer token on every `/v1/` request:
+
+```http
+Authorization: Bearer <key>
+```
+
+- **Deployments** always require a key. Create keys on the deployment's page; see [API keys](/ship/api-keys).
+- **Downloaded binaries** use the spec's auth mode. With `none` (the default), no key is needed. With `bearer`, the binary accepts the keys in the environment variable the spec names (`HARNESS_API_KEYS` by default). See [Identity and API](/build/identity-and-api) and [Runtime configuration](/reference/runtime-configuration#api-keys).
+
+`/healthz` and `/readyz` never need a key.
+
+## Chat completions
+
+```http
+POST /v1/chat/completions
+```
+
+### Request
+
+The body is a Chat Completions request. The agent reads these fields:
+
+<TypeTable
+  type={{
+    messages: { type: "array", description: "The conversation, as in OpenAI's API: system, user, assistant and tool messages. Required, and must not be empty." },
+    model: { type: "string", description: "Accepted for compatibility and ignored. The agent always runs its own model setup. Use the model ID from GET /v1/models." },
+    stream: { type: "boolean", description: "Stream the reply as server-sent events.", default: "false" },
+    stream_options: { type: "object", description: "{\"include_usage\": true} adds a usage chunk at the end of a stream." },
+    tools: { type: "array", description: "Your own function tools. Whether the agent passes them to the model depends on the spec's client tools policy." },
+    tool_choice: { type: "string | object", description: "As in OpenAI's API." },
+    temperature: { type: "number", description: "Sampling temperature. Used only if the spec respects client parameters." },
+    top_p: { type: "number", description: "Nucleus sampling. Used only if the spec respects client parameters." },
+    max_tokens: { type: "integer", description: "Maximum tokens in the reply. Used only if the spec respects client parameters." },
+    max_completion_tokens: { type: "integer", description: "Same as max_tokens; takes precedence when both are set." },
+    user: { type: "string", description: "An ID for the end user. Used to scope memory, and as the session ID when sessions are kept on the server and no session header is sent." },
+  }}
+/>
+
+The body can be up to 32 MB.
+
+How the agent treats your system messages, tools and sampling parameters is set in the spec. See [Build a harness](/build).
+
+### Sessions
+
+If the spec keeps sessions on the server, send a session ID in a header, `X-Session-Id` unless the spec names another one. The agent then remembers the conversation between requests, so you send only the new message.
+
+```http
+X-Session-Id: demo-1
+```
+
+### Response
+
+```json
+{
+  "id": "chatcmpl-...",
+  "object": "chat.completion",
+  "created": 1766000000,
+  "model": "support-bot",
+  "choices": [
+    {
+      "index": 0,
+      "message": { "role": "assistant", "content": "Hello! How can I help?" },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": { "prompt_tokens": 412, "completion_tokens": 9, "total_tokens": 421 }
+}
+```
+
+- `model` is the agent's model ID, whatever the request sent.
+- `usage` covers the whole turn, including the agent's own tool calls. It's left out if the spec turns usage off.
+- `finish_reason` is `stop`, `length`, `tool_calls` (the model called one of **your** tools; the calls are in `message.tool_calls`), or `content_filter` (a guardrail blocked the request or reply).
+
+The agent runs its own tools inside the turn. You only see tool calls for the tools you passed in `tools`.
+
+The response has an `X-Harness-Trace-Id` header, unless the spec turns it off. Use it to find the turn in the agent's traces and logs.
+
+### Streaming
+
+With `"stream": true`, the response is `text/event-stream`. Each event is a `chat.completion.chunk`:
+
+```text
+data: {"id":"chatcmpl-...","object":"chat.completion.chunk","created":1766000000,"model":"support-bot","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-...","object":"chat.completion.chunk","created":1766000000,"model":"support-bot","choices":[{"index":0,"delta":{"content":"Hello!"},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-...","object":"chat.completion.chunk","created":1766000000,"model":"support-bot","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"harness_trace_id":"tr_..."}
+
+data: [DONE]
+```
+
+- The first chunk carries the role. Text arrives in `delta.content`.
+- If the spec streams tool activity, the agent's tool steps arrive as `delta.reasoning_content`.
+- Calls to your own tools arrive in one chunk with `delta.tool_calls`, before the last chunk.
+- The last chunk has the `finish_reason` and a `harness_trace_id`.
+- With `stream_options.include_usage`, one more chunk with empty `choices` and a `usage` object comes before `[DONE]`.
+- During long turns, the agent sends `: keep-alive` comment lines every 15 seconds, so proxies don't close the connection. SSE clients ignore them.
+
+## Examples
+
+<Tabs items={["curl", "Python", "JavaScript"]}>
+<Tab value="curl">
+
+```bash
+curl https://support-bot-x2m4a.run.openharness.tech/v1/chat/completions \
+  -H "Authorization: Bearer $OPENHARNESS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"support-bot","messages":[{"role":"user","content":"Hello"}]}'
+```
+
+Streaming:
+
+```bash
+curl -N https://support-bot-x2m4a.run.openharness.tech/v1/chat/completions \
+  -H "Authorization: Bearer $OPENHARNESS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"support-bot","stream":true,"messages":[{"role":"user","content":"Hello"}]}'
+```
+
+</Tab>
+<Tab value="Python">
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://support-bot-x2m4a.run.openharness.tech/v1",
+    api_key=os.environ["OPENHARNESS_API_KEY"],
+)
+
+resp = client.chat.completions.create(
+    model="support-bot",
+    messages=[{"role": "user", "content": "Hello"}],
+)
+print(resp.choices[0].message.content)
+
+# Streaming
+stream = client.chat.completions.create(
+    model="support-bot",
+    messages=[{"role": "user", "content": "Hello"}],
+    stream=True,
+)
+for chunk in stream:
+    if chunk.choices and chunk.choices[0].delta.content:
+        print(chunk.choices[0].delta.content, end="", flush=True)
+
+# A server-side session
+resp = client.chat.completions.create(
+    model="support-bot",
+    messages=[{"role": "user", "content": "Remember that my name is Ana."}],
+    extra_headers={"X-Session-Id": "demo-1"},
+)
+```
+
+</Tab>
+<Tab value="JavaScript">
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  baseURL: "https://support-bot-x2m4a.run.openharness.tech/v1",
+  apiKey: process.env.OPENHARNESS_API_KEY,
+});
+
+const resp = await client.chat.completions.create({
+  model: "support-bot",
+  messages: [{ role: "user", content: "Hello" }],
+});
+console.log(resp.choices[0].message.content);
+
+// Streaming
+const stream = await client.chat.completions.create({
+  model: "support-bot",
+  messages: [{ role: "user", content: "Hello" }],
+  stream: true,
+});
+for await (const chunk of stream) {
+  process.stdout.write(chunk.choices[0]?.delta?.content ?? "");
+}
+```
+
+</Tab>
+</Tabs>
+
+For a downloaded binary without API keys, use `http://127.0.0.1:8080/v1` as the base URL. The OpenAI SDKs need some API key value, so pass any string, such as `"not-needed"`.
+
+## Models
+
+```http
+GET /v1/models
+```
+
+```json
+{
+  "object": "list",
+  "data": [{ "id": "support-bot", "object": "model", "created": 1766000000, "owned_by": "openharness" }]
+}
+```
+
+The ID is the spec's model ID (set in [Identity and API](/build/identity-and-api)). `GET /v1/models/support-bot` returns the single object; any other ID returns `404`.
+
+## Health and readiness
+
+### `GET /healthz`
+
+Answers `200` while the process is running:
+
+```json
+{ "status": "ok", "agent": "support-bot" }
+```
+
+### `GET /readyz`
+
+Answers `200` when the agent can serve requests, and `503` when it can't, with one entry per check:
+
+```json
+{
+  "status": "not_ready",
+  "agent": "support-bot",
+  "checks": {
+    "secrets": "ok",
+    "model_key": "DEEPSEEK_API_KEY is not set",
+    "server_keys": "ok"
+  }
+}
+```
+
+| Check | Present when | Fails when |
+|---|---|---|
+| `draining` | The agent is shutting down | Always, so load balancers stop sending it traffic |
+| `secrets` | A secret source is configured (always, in a deployment) | The secrets haven't loaded yet. If a later refresh fails, it stays `ok` and says which values it's still using. |
+| `model_key` | The model's key comes from an environment variable | That variable is empty |
+| `server_keys` | API keys are on | No keys are configured |
+
+Readiness never calls the model provider, so a provider outage doesn't make the agent not ready.
+
+## Errors
+
+Errors use OpenAI's shape:
+
+```json
+{ "error": { "message": "invalid API key", "type": "invalid_request_error", "code": null } }
+```
+
+| Status | `type` | When |
+|---|---|---|
+| `400` | `invalid_request_error` | The body isn't valid JSON, or `messages` is empty. |
+| `401` | `invalid_request_error` | The API key is missing or wrong (`invalid API key`). |
+| `404` | `invalid_request_error` | `GET /v1/models/{id}` with another model ID. |
+| `500` | `server_error` | API keys are on but none are configured. |
+| `502` | `server_error` | The turn failed, for example because the model provider returned an error or the request timed out. The message says why. |
+
+If a streaming turn fails after the stream has started, the agent sends one event with an `error` object, then `data: [DONE]`.
+
+A turn has a time limit set in the spec (300 seconds by default).
+
+## CORS
+
+Browser calls from other origins work only for the origins listed in the spec's CORS setting. See [Identity and API](/build/identity-and-api).

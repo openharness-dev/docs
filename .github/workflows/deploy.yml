@@ -1,0 +1,73 @@
+name: Docs
+
+# Builds the static docs and deploys them to Cloudflare (Workers static
+# assets): main -> docs.openharness.tech, staging -> docs.staging.openharness.tech.
+# Pull requests only build.
+# Setup: repository secret CLOUDFLARE_API_TOKEN (Workers Scripts: Edit,
+# Workers Routes: Edit on openharness.tech) and repository variable
+# CLOUDFLARE_ACCOUNT_ID.
+
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run types:check
+      - name: Build
+        env:
+          DOCS_ENV: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+          DOCS_URL: ${{ github.ref == 'refs/heads/main' && 'https://docs.openharness.tech' || 'https://docs.staging.openharness.tech' }}
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: out
+          path: out
+          retention-days: 3
+
+  deploy:
+    name: Deploy (${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }})
+    needs: build
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: docs-${{ github.ref }}
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: out
+          path: out
+      - name: Check the Cloudflare settings
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || {
+            echo "::error::Add the CLOUDFLARE_API_TOKEN secret and the CLOUDFLARE_ACCOUNT_ID variable to this repository."; exit 1; }
+      - name: Deploy
+        run: |
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then npx wrangler deploy; else npx wrangler deploy --env staging; fi

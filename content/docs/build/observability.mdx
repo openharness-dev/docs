@@ -1,0 +1,95 @@
+---
+title: Observability
+description: Set up logging, a JSONL trace of every step, trace ids on responses and token usage reporting.
+---
+
+When an agent gives a wrong answer, you need to see what it did: which model it called, which tools it ran, what came back. Observability makes the running agent record that, as logs, as a trace file of events, and as a trace id and token usage on each response.
+
+Spec key: `observability`.
+
+## Settings
+
+<TypeTable
+  type={{
+    logLevel: {
+      type: '"debug" | "info" | "warn" | "error"',
+      default: "info",
+      description: "The lowest level written to the log. debug also logs every trace event.",
+    },
+    logFormat: {
+      type: '"text" | "json"',
+      default: "text",
+      description: "text is easy to read; json is for log pipelines.",
+    },
+    traceFile: {
+      type: "string",
+      default: "\"\" (no trace file)",
+      description: "A JSONL file to append every event to, relative to where the agent runs.",
+    },
+    traceHeader: {
+      type: "boolean",
+      default: "true",
+      description: "Return the request's trace id in an X-Harness-Trace-Id response header.",
+    },
+    includeUsage: {
+      type: "boolean",
+      default: "true",
+      description: "Include token usage in responses.",
+    },
+  }}
+/>
+
+## How the running agent behaves
+
+### Logs
+
+The agent writes logs to standard error in the format you choose. At `info` you see start-up, MCP connections, warnings such as failed model calls and retries, and errors. At `debug` you also see every trace event below.
+
+### Trace events
+
+Every request gets a trace id, like `tr_3f9c...`. With `traceFile` set, the agent appends one JSON line per event:
+
+```json
+{"ts":"2026-12-18T10:04:12.512Z","traceId":"tr_3f9c...","type":"tool/result","data":{"tool":"http_fetch","ms":412,"error":false,"chars":5120,"depth":0}}
+```
+
+| `type` | Recorded when |
+|---|---|
+| `turn/start` | A request starts (session id, number of messages). |
+| `guardrail/block`, `guardrail/warn` | A [guardrail](/build/guardrails) rule blocks or warns. |
+| `plan` | The planning call writes its plan. |
+| `llm/response` | A model call returns: model, time, tool calls, finish reason, token usage. |
+| `tool/denied` | [Permissions](/build/permissions) deny a tool call. |
+| `tool/result` | A tool call ends: tool, time, whether it failed, result size. |
+| `compaction` | [Context](/build/context) is compacted. |
+| `selfcheck/revise` | Self-check revises the answer. |
+| `turn/end` | A request finishes: finish reason, total time, token usage. |
+| `turn/error` | A request fails. |
+
+`depth` is 0 for the main agent and higher inside [sub-agents](/build/sub-agents), whose events share the request's trace id.
+
+### On each response
+
+- With `traceHeader` on, the response carries `X-Harness-Trace-Id`, so you can find the request's events. Streaming responses also include `harness_trace_id` in the final chunk.
+- With `includeUsage` on, non-streaming responses include `usage` (prompt, completion and total tokens). Streaming responses include it when the client asks with `stream_options: {"include_usage": true}`.
+- Usage is the total for every model call in the request: the loop, planning, self-check, summarizing and sub-agents.
+
+## Example
+
+```json
+{
+  "observability": {
+    "logLevel": "info",
+    "logFormat": "json",
+    "traceFile": "./harness-data/trace.jsonl",
+    "traceHeader": true,
+    "includeUsage": true
+  }
+}
+```
+
+## Gotchas
+
+- **The trace file grows without limit.** The agent only appends to it. Rotate or ship it with your usual log tooling.
+- **Traces don't contain prompts or full results.** Events record what happened and how big it was; to see the content of tool calls as they happen, turn on [agent activity](/build/identity-and-api) streaming. The plan text is the exception.
+- **For deployed agents**, request counts, latency and uptime are collected for you; see [Metrics](/operate/metrics).

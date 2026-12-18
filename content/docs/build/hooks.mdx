@@ -1,0 +1,117 @@
+---
+title: Hooks
+description: Run webhooks, write logs or inject context at fixed points in every request.
+---
+
+Hooks are the general extension point. At fixed points in a request (when it starts, before each model call, around each tool call, at the end, on errors) the agent can call your webhook, write a log line or add text to the model's context. A blocking webhook can also veto what's about to happen.
+
+Spec key: `hooks` (a list).
+
+## Settings
+
+Each hook:
+
+<TypeTable
+  type={{
+    event: {
+      type: '"turn_start" | "pre_step" | "pre_tool" | "post_tool" | "turn_end" | "on_error"',
+      description: "When the hook runs.",
+    },
+    type: {
+      type: '"webhook" | "log" | "inject"',
+      description: "webhook: POST to a URL. log: write a log line. inject: add fixed text to the model's context.",
+    },
+    url: {
+      type: "string",
+      description: "webhook only, required: where to send the POST.",
+    },
+    content: {
+      type: "string",
+      description: "inject only: the text to add.",
+    },
+    blocking: {
+      type: "boolean",
+      default: "false",
+      description: "webhook only: wait for the reply. Required for a webhook to block or inject.",
+    },
+    timeoutMs: {
+      type: "integer",
+      default: "0 (the builder starts new hooks at 3000)",
+      description: "How long a webhook may take, in milliseconds. 0 means 5000.",
+    },
+  }}
+/>
+
+## Events
+
+| Event | When | Can block | Can inject |
+|---|---|---|---|
+| `turn_start` | Once per request, before input guardrails and the first model call. | Yes: the reply is the hook's message (or `blockedMessage`), with `finish_reason: "content_filter"`. | Yes: added to the system prompt under `## Context from hooks`. |
+| `pre_step` | Before every model call in the loop. | Yes: the turn ends, and the reply is the hook's message (or `Stopped by a hook.`). | Yes: added as a system message before that model call. |
+| `pre_tool` | Before each tool runs, after the permission check. | Yes: the tool doesn't run; the model gets `blocked by hook: <message>`. | No |
+| `post_tool` | After each tool returns or fails. | No | No |
+| `turn_end` | After the final answer is ready, before it's returned. | No | No |
+| `on_error` | When the request fails with an error, for example when every model in the chain fails. | No | No |
+
+`inject` hooks add their `content` at the same places as a webhook's `inject`: so they only have an effect on `turn_start` and `pre_step`. `log` hooks write an info-level log line with the event, the trace id and the event's data, on any event.
+
+## The webhook contract
+
+The agent sends a `POST` with JSON:
+
+```json
+{
+  "event": "pre_tool",
+  "traceId": "tr_3f9c...",
+  "sessionId": "chat-42",
+  "data": { "tool": "http_fetch", "arguments": { "url": "https://example.com" } }
+}
+```
+
+`data` depends on the event:
+
+| Event | `data` |
+|---|---|
+| `turn_start` | `input`: the latest user message |
+| `pre_step` | `step`: the step number, from 0 |
+| `pre_tool` | `tool`, `arguments` |
+| `post_tool` | `tool`, and `result` (the first 2,000 characters) or `error` |
+| `turn_end` | `text`: the answer, `finishReason` |
+| `on_error` | `error` |
+
+A **blocking** webhook's reply decides what happens:
+
+```json
+{ "action": "block", "message": "Not allowed outside business hours" }
+```
+
+```json
+{ "inject": "Remember: prices are in EUR." }
+```
+
+Any other reply, or an empty body, means carry on. A **non-blocking** webhook is fire-and-forget: the agent doesn't wait, and the reply is ignored.
+
+## How the running agent behaves
+
+- Hooks for the same event run in the order you list them. The first one that blocks wins, and later hooks for that event don't run.
+- Hooks **fail open**: if a webhook times out, can't be reached or returns a status of 400 or above, the agent logs a warning and carries on as if the hook weren't there. (Tool approvals, which fail closed, belong in [Permissions](/build/permissions).)
+- `pre_step` injections stay in the conversation for the rest of the request, so text injected on every step piles up.
+
+## Example
+
+```json
+{
+  "hooks": [
+    { "event": "turn_start", "type": "webhook", "url": "https://example.com/hooks/context", "blocking": true, "timeoutMs": 3000 },
+    { "event": "pre_tool", "type": "webhook", "url": "https://example.com/hooks/audit", "blocking": false, "timeoutMs": 3000 },
+    { "event": "turn_start", "type": "inject", "content": "Today's promotion: free shipping over 50 EUR.", "blocking": false, "timeoutMs": 0 }
+  ]
+}
+```
+
+## Gotchas
+
+- **`turn_start` sees the raw message.** It runs before input [guardrails](/build/guardrails), so its `input` hasn't been redacted yet.
+- **Blocking hooks add latency.** A blocking `pre_step` or `pre_tool` webhook runs many times per request. Keep it fast, and keep `timeoutMs` low.
+- **Tool errors don't fire `on_error`.** A failing tool goes back to the model as an error result; use `post_tool` to watch tool failures.
+- **Hook URLs are called from where the agent runs.** In a test instance, private and local addresses are refused. See [Testing](/testing).

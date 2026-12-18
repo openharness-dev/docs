@@ -1,0 +1,228 @@
+---
+title: Tools
+description: Turn on built-in tools, add your own HTTP endpoints and MCP servers, and control how tool results are handled.
+---
+
+Tools are how the agent acts: it reads a page, runs a calculation, calls your API. The model asks for a tool by name with JSON arguments, the agent runs it, and the result goes back to the model. This step decides which tools exist and how their results are handled so they don't swamp the context.
+
+Spec key: `tools`.
+
+## Built-in tools
+
+These ship inside the agent. Turn them on by listing their names in `tools.builtins`.
+
+| Tool | Risk | What it does |
+|---|---|---|
+| `current_time` | low | Current date and time, optionally in an IANA time zone such as `Europe/Paris` (default UTC). |
+| `calculator` | low | Evaluates an arithmetic expression exactly: `+ - * / % ^`, parentheses, `pi`, `e`, `sqrt`, `abs`, `round`, `floor`, `ceil`, `ln`, `log`, `log2`, `exp`, `sin`, `cos`, `tan`. |
+| `http_fetch` | medium | Fetches a URL with GET and returns the text. HTML is converted to plain text. Limited by the domain allowlist. |
+| `read_file` | medium | Reads a text file in the workspace, optionally a range of lines (`offset`, `limit`). |
+| `list_dir` | low | Lists a directory in the workspace, with file sizes. |
+| `write_file` | high | Creates or overwrites a text file in the workspace. |
+| `shell` | high | Runs one program in the workspace directory. Limited by the command allowlist. |
+| `todo` | low | Keeps a checklist for the current request: set items, mark them done, list them. |
+
+The file and shell tools are confined to the workspace root you set in [Permissions](/build/permissions). New harnesses deny `shell` and `write_file` there until you allow them.
+
+<TypeTable
+  type={{
+    builtins: {
+      type: "string[]",
+      default: "[\"current_time\", \"calculator\"]",
+      description: "Built-in tools to turn on. Unknown names are a validation error.",
+    },
+    "shell.allowedCommands": {
+      type: "string[]",
+      default: "[\"ls\", \"cat\", \"grep\", \"echo\", \"wc\"]",
+      description: "Programs shell may run, matched exactly by name. Empty allows any program.",
+    },
+    "shell.timeoutSec": {
+      type: "integer",
+      default: "30",
+      description: "Timeout for one shell command. 0 means 30.",
+    },
+    "fetch.allowedDomains": {
+      type: "string[]",
+      default: "[]",
+      description: "Domains http_fetch may fetch. Subdomains of a listed domain are allowed. Empty allows any domain.",
+    },
+    "fetch.maxBytes": {
+      type: "integer",
+      default: "200000",
+      description: "Maximum response size http_fetch reads, in bytes.",
+    },
+    "files.readOnly": {
+      type: "boolean",
+      default: "true",
+      description: "When on, write_file refuses every write even if it's turned on.",
+    },
+  }}
+/>
+
+`shell` runs a program directly, with no shell in between: the model passes a bare program name (`git`) and a separate list of arguments. Pipes, redirects and `&&` don't work, and paths like `/bin/rm` are refused. The result is the program's combined output, plus the exit status if it failed.
+
+## HTTP tools
+
+An HTTP tool turns any endpoint into a tool. You describe the arguments with a JSON Schema; the model fills them in.
+
+<TypeTable
+  type={{
+    name: {
+      type: "string",
+      description: "1 to 64 letters, digits, - or _. Must be unique. Required.",
+    },
+    description: {
+      type: "string",
+      description: "The model reads this to decide when to call the tool. Be specific.",
+    },
+    method: {
+      type: '"GET" | "POST"',
+      default: "POST if empty (the builder starts new tools on GET)",
+      description: "HTTP method.",
+    },
+    url: {
+      type: "string",
+      description: "The endpoint. Use {{arg}} placeholders to put arguments in the URL. Required.",
+    },
+    headers: {
+      type: "object (string values)",
+      default: "{}",
+      description: "Request headers. Reference secrets as ${NAME}; they're read from the agent's environment.",
+    },
+    parameters: {
+      type: "JSON Schema object",
+      default: "{\"type\": \"object\", \"properties\": {}}",
+      description: "Describes the arguments.",
+    },
+  }}
+/>
+
+How a call is made:
+
+- Each `{{arg}}` in the URL is replaced with that argument, URL-encoded.
+- With `GET`, the remaining arguments go in the query string.
+- With `POST`, all arguments are sent as a JSON body.
+- The response body is the tool result (up to 2 MB). A status of 400 or above is an error the model sees.
+
+```json
+{
+  "name": "search_docs",
+  "description": "Search the product documentation. Use for any question about features or settings.",
+  "method": "GET",
+  "url": "https://api.example.com/search?q={{query}}",
+  "headers": { "Authorization": "Bearer ${DOCS_API_TOKEN}" },
+  "parameters": {
+    "type": "object",
+    "properties": { "query": { "type": "string", "description": "What to look up" } },
+    "required": ["query"]
+  }
+}
+```
+
+## MCP servers
+
+[Model Context Protocol](https://modelcontextprotocol.io) servers expose tools of their own. The agent connects when it starts, lists the server's tools and adds them all.
+
+<TypeTable
+  type={{
+    name: {
+      type: "string",
+      description: "1 to 64 letters, digits, - or _. Used in the tool names. Required.",
+    },
+    transport: {
+      type: '"stdio" | "http"',
+      description: "stdio: launch a local process. http: connect to a URL.",
+    },
+    command: {
+      type: "string",
+      description: "stdio only, required: the program to run, for example npx.",
+    },
+    args: {
+      type: "string[]",
+      description: "stdio only: its arguments.",
+    },
+    env: {
+      type: "object (string values)",
+      description: "stdio only: extra environment variables. The agent's own environment is inherited. Reference secrets as ${NAME}.",
+    },
+    url: {
+      type: "string",
+      description: "http only, required: the server's URL.",
+    },
+    headers: {
+      type: "object (string values)",
+      description: "http only: request headers. Reference secrets as ${NAME}.",
+    },
+  }}
+/>
+
+Each MCP tool is named `mcp_<server>_<tool>` (other characters become `_`, and the name is cut at 64 characters). In [Permissions](/build/permissions) you can match all of a server's tools at once as `mcp:<server>`.
+
+```json
+{
+  "name": "github",
+  "transport": "stdio",
+  "command": "npx",
+  "args": ["-y", "@modelcontextprotocol/server-github"],
+  "env": { "GITHUB_TOKEN": "${GITHUB_TOKEN}" }
+}
+```
+
+## Execution pipeline
+
+Every tool call goes through the same steps: look up the tool, check [permissions](/build/permissions), run `pre_tool` [hooks](/build/hooks), run the tool with a timeout, truncate the result, run `post_tool` hooks.
+
+<TypeTable
+  type={{
+    parallel: {
+      type: "boolean",
+      default: "true",
+      description: "Run the tool calls of one model step at the same time.",
+    },
+    maxParallel: {
+      type: "integer",
+      default: "4",
+      description: "How many run at once when parallel is on.",
+    },
+    timeoutSec: {
+      type: "integer",
+      default: "60",
+      description: "Timeout for one tool call. Sub-agent calls get 10 minutes instead.",
+    },
+    resultMaxChars: {
+      type: "integer",
+      default: "16000",
+      description: "Longer results are truncated before the model sees them. 0 means no limit.",
+    },
+    resultTruncation: {
+      type: '"head_tail" | "head"',
+      default: "head_tail",
+      description: "head_tail keeps the first two thirds and the last third; head keeps the start.",
+    },
+    clientToolsPolicy: {
+      type: '"passthrough" | "ignore"',
+      default: "passthrough",
+      description: "What to do with tools the client sends in its request. See below.",
+    },
+  }}
+/>
+
+### Tools sent by the client
+
+A client can send its own `tools` in a chat request, as with OpenAI's API. With `passthrough`, the agent offers them to the model alongside its own (a client tool with the same name as one of yours is skipped). If the model calls a client tool, the turn ends with `finish_reason: "tool_calls"` and the calls go back to the client to run, exactly like OpenAI. With `ignore`, only the tools configured here exist.
+
+## Tools added for you
+
+Other components add tools of their own. They go through the same pipeline and permission checks:
+
+- `load_skill`, from [Skills](/build/skills) in progressive mode
+- `memory_save`, `memory_search` and `memory_delete`, from [Memory](/build/memory)
+- `agent_<name>` for each [sub-agent](/build/sub-agents)
+
+## Gotchas
+
+- **A failing tool doesn't crash the turn.** Errors (unknown tool, bad arguments, denied, timed out) go back to the model as `Error: ...` so it can recover. To stop instead, see `onToolError` in [Agent loop](/build/agent-loop).
+- **An MCP server that fails to start is skipped.** The agent logs a warning and runs without its tools.
+- **stdio MCP commands must exist where the agent runs.** If you use `npx`, Node.js must be installed on that machine.
+- **Secrets go in the environment.** Write `${NAME}` in headers and MCP `env`, and set `NAME` where the agent runs. The spec is shared with your organization.
+- **Some tools are limited in test instances.** `shell` and stdio MCP servers are turned off, and `${NAME}` references are empty. See [Testing](/testing).

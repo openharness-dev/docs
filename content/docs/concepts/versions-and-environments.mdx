@@ -1,0 +1,32 @@
+---
+title: Versions and environments
+description: Drafts, saved versions, and the dev, staging and production environments that deployments follow.
+---
+
+## Draft
+
+Every harness has one **draft**: the spec you're editing in the builder. Changes save automatically as you work. The draft is what you test in the browser.
+
+## Versions
+
+When the draft is ready, **save a version** with a short message. A version is a fixed copy of the spec, numbered v1, v2, v3 and so on:
+
+- **It never changes.** Each version stores a checksum of its spec, so what you built and deployed is exactly what you saved.
+- **Compare** any two versions to see what changed, section by section.
+- **Restore** an older version to copy it back into the draft, then save it as a new version.
+- **Build** any version into a binary for download. Builds of saved versions are signed.
+
+## Environments
+
+Each harness has three environments: **dev**, **staging** and **production**. An environment is a pointer to one version. **Promote** a version on the harness page to point an environment at it.
+
+Deployments follow environments, not versions:
+
+- A deployment runs one environment of one harness. Each environment can have one deployment.
+- When you promote a new version to an environment that has a deployment, its page offers **Update to vN**. See [Manage deployments](/ship/manage).
+- **Roll back** returns a deployment, and its environment, to the version it ran before.
+
+<Callout type="info">
+  Pointing **production** at a version, and deploying or changing production deployments, needs an owner or admin. Developers can
+  work with dev and staging. See [Organizations and roles](/account/organizations-and-roles).
+</Callout>

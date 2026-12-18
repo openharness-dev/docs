@@ -1,0 +1,85 @@
+---
+title: Manage a deployment
+description: Update to a new version without downtime, roll back, pause and resume, restart, resize, and remove a deployment.
+---
+
+Every change on this page starts from the deployment's page in **Deployments**. Most are in the **Actions** menu at the top right. Each one asks you to confirm, and each is recorded in the **Events** tab and your organization's audit log.
+
+You need a role that can deploy to the deployment's environment: developers for dev and staging, owners and admins for production. Changes can't start while another one is running; wait until the status settles.
+
+## How a server is replaced
+
+Updates, roll backs, restarts and resizes all replace the server the same way, so the agent keeps answering throughout:
+
+1. OpenHarness builds the agent (for an update or roll back) and starts a **new server next to the running one**. The old one keeps serving.
+2. It checks the new agent's health on the new server's own address.
+3. When it answers, OpenHarness points the endpoint's DNS name at the new server, and checks it again over HTTPS.
+4. After about **90 seconds**, so that callers with the old address cached have moved over, it removes the old server.
+
+The endpoint address, API keys, model keys and secrets stay the same.
+
+If the new server doesn't become healthy, the deployment fails at **Waiting for the agent to start** and the previous server **keeps serving**. Fix the cause and select **Retry**, or roll back. If the switch worked but the old server couldn't be removed, the deployment fails at the cleanup step while serving from the new server; **Retry** removes the old one.
+
+## Update to a new version
+
+A deployment runs the version its environment points at. To ship a new version:
+
+1. Save the version, then **Promote** the environment to it on the harness page. See [Versions and environments](/concepts/versions-and-environments).
+2. Open the deployment. A panel says the environment now points at the new version.
+3. Select **Update to v&lt;n&gt;** and confirm.
+
+The status goes to `updating` while the new server takes over, then back to `active`. Update works on an `active` or `failed` deployment. A paused deployment must be resumed first.
+
+## Roll back
+
+After an update, **Actions → Roll back to v&lt;n&gt;** returns to the version the deployment ran before. It points the environment back at that version too, so the harness page and the deployment agree. The new server takes over the same way as an update.
+
+Roll back appears only once a deployment has been updated, and works on an `active` or `failed` deployment.
+
+## Pause and resume
+
+**Actions → Pause** stops the server. The endpoint stops answering until you resume. The disk, secrets and API keys are kept, and the confirmation shows what the deployment costs while paused. See [Costs](/ship/costs).
+
+**Actions → Resume** starts the server again. AWS gives a stopped server a new public IP address when it starts, so OpenHarness points the endpoint's DNS name at it and waits for the agent to answer. The endpoint answers again within a minute or two.
+
+You can pause an `active` deployment and resume a `paused` one.
+
+## Restart
+
+**Actions → Restart** replaces the server with a fresh one, with the same version and size. The new server takes over before the old one is removed, so the agent keeps answering. It takes about two minutes. Try it if the deployment stops responding.
+
+## Resize
+
+To change the server size, open the **Settings** tab and use **Server size**. Pick a size, and the panel shows the new monthly estimate next to the current one. Select **Resize** and confirm.
+
+A new server of the chosen size takes over before the current one is removed. You can resize an `active` or `failed` deployment. The sizes are listed in [Deploy to AWS](/ship/deploy#create-a-deployment).
+
+## Remove
+
+**Actions → Remove deployment** stops the agent and deletes everything the deployment created in your AWS account: the server, its disk, the security group, the launch template, the instance role and profile, and both secrets, including your model keys. It also deletes the endpoint's DNS record. To confirm, type the deployment's name.
+
+The status goes to `destroying`, then `destroyed`. The secrets are deleted without a recovery window, so they can't be restored. A removed deployment stays in the list for its history, and its environment is free to deploy again.
+
+If the removal fails, the deployment shows **failed** at **Removing resources**. Select **Retry** to remove it again.
+
+### Check AWS afterwards
+
+Everything a deployment creates is tagged `openharness:deployment` with the deployment's ID (the last part of its page URL in the app). To confirm nothing is left, run these in the deployment's region:
+
+```bash
+# Instances (terminated ones stay listed by AWS for about an hour)
+aws ec2 describe-instances --region us-east-1 \
+  --filters Name=tag:openharness:deployment,Values=<deployment-id> \
+  --query 'Reservations[].Instances[].[InstanceId,State.Name]'
+
+# Secrets created by OpenHarness
+aws secretsmanager list-secrets --region us-east-1 \
+  --filters Key=name,Values=openharness/
+
+# Instance roles created by OpenHarness
+aws iam list-roles --path-prefix /openharness/
+```
+
+The last two list what's left for every deployment on your connections, not just this one.
+
+To disconnect the AWS account entirely, see [Remove the connection](/ship/connect-aws#remove-the-connection).

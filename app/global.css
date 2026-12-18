@@ -1,0 +1,31 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0px !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}
+
+/* OpenHarness look: IBM Plex, black and white, square corners (like the app and site). */
+@theme {
+  --font-sans: var(--font-plex-sans), "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), "IBM Plex Mono", ui-monospace, monospace;
+}
+:root {
+  --radius: 0px;
+  --color-fd-primary: #161616;
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-ring: #161616;
+}
+.dark {
+  --color-fd-background: #000000;
+  --color-fd-primary: #f4f4f4;
+  --color-fd-primary-foreground: #000000;
+  --color-fd-ring: #f4f4f4;
+}
+*, *::before, *::after { border-radius: 0 !important; }

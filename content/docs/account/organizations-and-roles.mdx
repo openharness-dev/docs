@@ -1,0 +1,75 @@
+---
+title: Organizations and roles
+description: Workspaces, invitations, and what owners, admins, developers, viewers and billing members can do.
+---
+
+Everything you build and deploy belongs to an organization. For the idea in brief, see [Organizations](/concepts/organizations).
+
+## Your workspace
+
+When you first sign in, OpenHarness creates a workspace for you, named after you (for example "Ada's workspace"). You're its owner. It's an organization like any other: you can rename it, invite people to it, or leave it as your own.
+
+## Create an organization
+
+Open **Organization** in the sidebar and use **New organization**. Give it a name and, optionally, a URL name (lowercase letters, numbers and dashes, at least 3). You become its owner and switch to it straight away.
+
+You need a verified email address to create an organization.
+
+## Switch organizations
+
+Use the organization switcher at the top of the sidebar. What you see in the app (harnesses, deployments, cloud accounts, settings) is always the active organization's.
+
+## Invite people
+
+Owners and admins invite people from **Organization → Members**, under **Invite people**:
+
+1. Enter their email address and pick a role.
+2. They get an email with a link. The link works for **7 days**, and only for that email address.
+3. They sign in, or create an account, with that address and accept. Their email must be verified.
+
+Pending invitations are listed with their role and expiry, and can be cancelled. Inviting the same address again cancels the earlier invitation. Only owners can invite someone as an owner.
+
+## Roles
+
+Each member has one role.
+
+| Role | In short |
+|---|---|
+| **Owner** | Everything, including deleting the organization and managing other owners |
+| **Admin** | Manage members, cloud accounts and deployments; can't change or remove owners |
+| **Developer** | Build, test and deploy harnesses outside production |
+| **Viewer** | Read-only access to harnesses and deployments |
+| **Billing** | The plan, invoices and payment details only |
+
+### What each role can do
+
+| Action | Owner | Admin | Developer | Viewer | Billing |
+|---|:-:|:-:|:-:|:-:|:-:|
+| See harnesses and deployments | Yes | Yes | Yes | Yes | No |
+| Create and edit harnesses, save versions | Yes | Yes | Yes | No | No |
+| Build and download binaries | Yes | Yes | Yes | No | No |
+| Promote a version to dev or staging | Yes | Yes | Yes | No | No |
+| Deploy and change dev or staging deployments | Yes | Yes | Yes | No | No |
+| Promote to production, deploy and change production deployments | Yes | Yes | No | No | No |
+| Connect and manage cloud accounts | Yes | Yes | No | No | No |
+| See alert settings | Yes | Yes | Yes | Yes | No |
+| Change who gets alerts | Yes | Yes | No | No | No |
+| See the audit log | Yes | Yes | No | No | No |
+| Invite people, change roles, remove members | Yes | Yes | No | No | No |
+| Rename the organization | Yes | Yes | No | No | No |
+| Manage the plan and billing | Yes | No | No | No | Yes |
+| Delete the organization | Yes | No | No | No | No |
+
+"Change a deployment" covers pausing, resuming, restarting, resizing, updating, rolling back, retrying and removing it, and its API keys and model keys.
+
+### Rules for owners
+
+- Only owners can make someone an owner, change an owner's role or remove an owner. Admins can assign admin, developer, viewer and billing.
+- An organization always keeps at least one owner. The last owner can't be demoted or removed. To hand over, make another member an owner first.
+- Nobody can change their own role.
+
+## Leave an organization
+
+Open **Organization** and use **Leave organization**. You lose access until someone invites you again. What you created stays with the organization. The last owner can't leave.
+
+To remove your account entirely, see [Delete your account](/account/delete).

@@ -1,0 +1,51 @@
+---
+title: Audit log
+description: A record of who changed what in your organization, kept for a year.
+---
+
+The audit log records every change to your organization's members, settings, harnesses, cloud accounts and deployments. Open it from **Organization → Audit log**.
+
+## Who can see it
+
+Owners and admins. Other roles don't see the **Audit log** tab. See [Organizations and roles](/account/organizations-and-roles).
+
+## What each entry shows
+
+| Column | What it shows |
+|---|---|
+| When | The time of the change, in your local time |
+| Who | The member who made it, or **Deleted user** if their account has since been deleted |
+| What | The change, for example "Paused deployment" or "Changed a role: developer → admin" |
+| IP | The IP address the change came from |
+
+Entries can't be edited or deleted, by anyone.
+
+## What's recorded
+
+| Kind of change | Entries |
+|---|---|
+| Organization | Created, renamed or otherwise updated, deleted |
+| Members | Role changed, member removed (including leaving and deleting an account) |
+| Invitations | Sent, cancelled, accepted |
+| Harnesses | Created, updated, deleted |
+| Versions | Saved, restored |
+| Environments | A version promoted to an environment |
+| Builds | A binary built |
+| Cloud accounts | Connected, checked, changed, removed |
+| Deployments | Deployed, retried, updated, rolled back, paused, resumed, restarted, resized, model keys changed, removed |
+| API keys | Created, revoked |
+| Alerts | Who gets alerts changed |
+
+Alerts that open and clear aren't in the audit log; they're in the deployment's **Events** tab. See [Alerts](/operate/alerts).
+
+## Search and filter
+
+- **Search the log** matches the member's name and the details of the change. Every word you type must match.
+- **Kind of change** limits the log to one of the kinds in the table above.
+- **Period**: last 24 hours, 7 days, 30 days, 90 days, or any time.
+
+The log shows 50 entries at a time, newest first. Use **Older** to page back and **Newest** to return to the top. Paging keeps your search and filters.
+
+## How long it's kept
+
+One year, **even after the organization is deleted**. Deleting an organization removes everything else in it, but its audit log stays for a year. See [Delete your account or an organization](/account/delete) and the [privacy policy](https://openharness.tech/privacy).

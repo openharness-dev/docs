@@ -1,0 +1,51 @@
+---
+title: Costs
+description: What a deployment costs in your own AWS account, how the in-app estimate works, and what a paused deployment costs.
+---
+
+A deployment runs in your AWS account, so **AWS bills you directly** for what it creates. OpenHarness doesn't resell or mark up AWS. Your model provider bills you directly too. For what OpenHarness itself charges, see [Plans and billing](/account/plans-and-billing).
+
+## What you pay AWS for
+
+| Item | What it is | Billed |
+|---|---|---|
+| Server | One EC2 instance of the size you chose | Per hour while running |
+| Disk | 20 GB gp3 volume | Per GB-month, running or stopped |
+| Public IPv4 address | The server's public address | Per hour while running ($0.005) |
+| Secrets Manager | Two secrets: platform and model keys | $0.40 per secret per month |
+
+During an update, roll back, restart or resize, a second server runs next to the first for a few minutes, so you pay for both for that time.
+
+## The estimate in the app
+
+The **New deployment** form, the deployment's **Overview** tab, and the resize panel show an **Estimated AWS cost**: each item above for your region and server size, and a monthly total. It assumes the server runs all month (730 hours) at AWS on-demand prices for Linux, in USD, before tax, free tier and credits. The app shows the date of the prices it uses.
+
+For example, in `us-east-1`:
+
+| Server size | Server | Disk | IPv4 | Secrets | Per month |
+|---|---|---|---|---|---|
+| `t4g.micro` | $6.13 | $1.60 | $3.65 | $0.80 | **$12.18** |
+| `t4g.small` | $12.26 | $1.60 | $3.65 | $0.80 | **$18.31** |
+| `t4g.medium` | $24.53 | $1.60 | $3.65 | $0.80 | **$30.58** |
+| `t3.micro` | $7.59 | $1.60 | $3.65 | $0.80 | **$13.64** |
+| `t3.small` | $15.18 | $1.60 | $3.65 | $0.80 | **$21.23** |
+| `t3.medium` | $30.37 | $1.60 | $3.65 | $0.80 | **$36.42** |
+
+Prices differ by region; the app shows the numbers for yours. The ARM (`t4g`) sizes cost less than the x86-64 (`t3`) sizes with the same memory.
+
+### Not included
+
+- **Data sent out to the internet.** The first 100 GB a month is free, then about $0.09 per GB.
+- **CPU use above the server's baseline.** `t3` and `t4g` instances are burstable; sustained high CPU is billed extra.
+- **Secrets Manager API calls.** The agent reads its two secrets every 5 minutes, which is a small number of calls.
+- **Your model provider's charges.**
+
+## When paused
+
+A paused deployment's server is stopped. AWS doesn't bill a stopped instance for compute, and it gives up its public IPv4 address. You still pay for the **disk and the two secrets**: about $2.40 a month in `us-east-1`. The pause confirmation and the Overview tab show the amount for your region.
+
+## When failed or removed
+
+A failed deployment may have created only part of its resources, such as its secrets, which costs far less than a running one. Retry it, or remove it to stop all charges.
+
+A removed deployment leaves nothing in your account and costs nothing. See [Manage a deployment](/ship/manage#remove) to check.

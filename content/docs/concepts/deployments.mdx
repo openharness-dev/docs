@@ -1,0 +1,32 @@
+---
+title: Deployments
+description: An environment of a harness running in your own cloud account, managed from OpenHarness.
+---
+
+A **deployment** runs one environment (dev, staging or production) of one harness in a cloud account you've connected. Today that's AWS; Google Cloud and Azure are coming.
+
+## Where it runs
+
+The agent runs on a server **in your AWS account**, created and managed by OpenHarness through a role you set up with CloudFormation. You pay AWS directly for it; the app shows an estimate before you deploy. Your agent calls your model provider directly, and your model keys stay in a secret in your account.
+
+## What you get
+
+- **An HTTPS endpoint** at `https://<name>.run.openharness.tech`, serving the [agent API](/reference/agent-api).
+- **API keys** for that endpoint, shown once and stored only as a hash. See [API keys](/ship/api-keys).
+- **Metrics and alerts** from the agent's heartbeats, which carry counts only (requests, errors, tokens, response times), never prompts or answers. See [Metrics](/operate/metrics) and [Alerts](/operate/alerts).
+- **Changes without downtime:** update to a new version, roll back, restart or resize, and the new server takes over before the old one goes. See [Manage deployments](/ship/manage).
+
+## Statuses
+
+| Status | Meaning |
+|---|---|
+| pending | Queued |
+| provisioning | Creating its first server |
+| updating | A new server is taking over (update, roll back, restart, resize) |
+| active | Running and serving requests |
+| pausing / paused | Stopping the server / stopped; the disk, secrets and keys are kept |
+| resuming | Starting the server again |
+| failed | Something went wrong; the page says what, and **Retry** tries again |
+| destroying / destroyed | Being removed / removed, with everything it created in your account |
+
+Start with [Connect AWS](/ship/connect-aws), then [Deploy](/ship/deploy).

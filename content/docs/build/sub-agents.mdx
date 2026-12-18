@@ -1,0 +1,80 @@
+---
+title: Sub-agents
+description: Add specialist agents, with their own prompt and tools, that the main agent can delegate tasks to.
+---
+
+A sub-agent is a specialist the main agent can hand a task to. It runs its own loop in a fresh context with its own system prompt and tools, and returns only its final answer. Delegation keeps the main agent's context clean: the sub-agent's tool calls and long intermediate results never enter it.
+
+Spec key: `subagents` (a list).
+
+## Settings
+
+Each sub-agent:
+
+<TypeTable
+  type={{
+    name: {
+      type: "string",
+      description: "1 to 64 letters, digits, - or _. The main agent sees it as a tool named agent_<name>.",
+    },
+    description: {
+      type: "string",
+      description: "Becomes the tool's description. Tell the main agent when to delegate.",
+    },
+    systemPrompt: {
+      type: "string",
+      description: "The sub-agent's own instructions. Required.",
+    },
+    model: {
+      type: "string",
+      default: "the main model",
+      description: "Another model name on the same provider. Leave it out to use the main agent's model.",
+    },
+    tools: {
+      type: "string[]",
+      default: "[]",
+      description: "Names of the tools the sub-agent may use.",
+    },
+    maxSteps: {
+      type: "integer",
+      default: "6",
+      description: "Model calls per task. 0 means 6.",
+    },
+  }}
+/>
+
+## How the running agent behaves
+
+- Each sub-agent becomes a tool, `agent_<name>`, with one argument: `task`. Its description ends with a reminder that the sub-agent starts with a fresh context, so the task must include everything it needs.
+- When the main agent calls it, the sub-agent starts with only its system prompt (plus the date and time, if [`includeDateTime`](/build/system-prompt) is on) and the task. It doesn't see the conversation, the main prompt, skills or memories.
+- It runs a ReAct loop with its own tools, up to `maxSteps` model calls, and its final answer becomes the tool result.
+- With `model` set, the sub-agent's first choice is that model on the main model's provider, base URL and key. The [fallback chain](/build/model) still applies.
+- Its tool calls go through the same [permissions](/build/permissions) and hooks, and its token usage counts toward the request.
+- With [agent activity](/build/identity-and-api) streaming on, the sub-agent's activity appears indented under the main agent's.
+- A sub-agent call may take up to 10 minutes, instead of the normal tool timeout.
+
+## Example
+
+```json
+{
+  "subagents": [
+    {
+      "name": "summarizer",
+      "description": "Condenses a long source into key facts with citations.",
+      "systemPrompt": "Summarize the material you are given into concise bullet points. Keep numbers, names and URLs exact.",
+      "tools": [],
+      "maxSteps": 3
+    }
+  ]
+}
+```
+
+The main agent sees a tool called `agent_summarizer`.
+
+## Gotchas
+
+- **A sub-agent can only use tools the harness has.** The names in `tools` must exist: a built-in tool must also be turned on under [Tools](/build/tools). Unknown names are simply unavailable.
+- **Sub-agents use the provider's sampling defaults.** The main model's `temperature`, `topP` and `maxTokens` aren't passed to them.
+- **Nesting stops at three levels.** A sub-agent can delegate to another (list its `agent_<name>` in `tools`), but beyond three levels the call fails.
+- **Guardrails and self-check apply to the main answer only**, not to what a sub-agent returns to the main agent.
+- **The result is truncated like any tool result**, at `resultMaxChars`. Ask sub-agents for concise answers.

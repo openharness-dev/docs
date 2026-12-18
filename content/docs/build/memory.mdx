@@ -1,0 +1,92 @@
+---
+title: Memory
+description: Give the agent fixed notes, and a store it can write facts to and recall them from across conversations.
+---
+
+Memory is what the agent knows beyond the current conversation. There are two kinds:
+
+- **Static notes**: facts and conventions you write once, like an `AGENTS.md` file. They're in every prompt.
+- **Persistent memory**: a store the agent writes to itself, so a preference a user mentioned last week is still known today.
+
+Spec key: `memory`.
+
+## Settings
+
+<TypeTable
+  type={{
+    staticNotes: {
+      type: "string",
+      default: "\"\"",
+      description: "Notes added to every system prompt under ## Notes. Works whether or not persistent memory is on.",
+    },
+    persistent: {
+      type: "boolean",
+      default: "false",
+      description: "Turn on the persistent memory store.",
+    },
+    path: {
+      type: "string",
+      default: "./harness-data/memory.json",
+      description: "The JSON file the store is kept in, relative to where the agent runs.",
+    },
+    scope: {
+      type: '"per_user" | "global"',
+      default: "per_user",
+      description: "per_user keeps separate memories for each user; global shares one memory between everyone.",
+    },
+    autoInject: {
+      type: "integer",
+      default: "5",
+      description: "Put this many of the most recent memories into the prompt on every request. 0 means none.",
+    },
+    enableTools: {
+      type: "boolean",
+      default: "true",
+      description: "Give the model tools to save, search and delete memories itself.",
+    },
+  }}
+/>
+
+## How the running agent behaves
+
+With `persistent` on:
+
+- **Recent memories are in the prompt.** The `autoInject` most recent memories for the current user appear under `## What you remember`, each with its id.
+- **The model manages memory with tools** (if `enableTools` is on):
+  - `memory_save` stores a fact or preference.
+  - `memory_search` finds memories that contain the query's words, best match first; an empty query returns the most recent.
+  - `memory_delete` removes a memory by id when it's wrong or outdated.
+- A line in the prompt tells the model to use `memory_save` and `memory_search`.
+
+### Who is "the user"
+
+With `per_user` scope, memories are keyed by, in order of preference:
+
+1. the `user` field of the chat request,
+2. the session id (see [Sessions](/build/sessions)),
+3. otherwise a shared key, `default`.
+
+So to keep users apart, send a stable `user` value with each request or use server-side sessions.
+
+## Example
+
+```json
+{
+  "memory": {
+    "staticNotes": "- The production database is read-only.\n- Prefer metric units.\n- Support hours are 9 to 17 CET.",
+    "persistent": true,
+    "path": "./harness-data/memory.json",
+    "scope": "per_user",
+    "autoInject": 5,
+    "enableTools": true
+  }
+}
+```
+
+## Gotchas
+
+- **Without a `user` or session id, everyone shares one memory**, even with `per_user` scope.
+- **The store is a file on the machine the agent runs on.** It survives restarts there, but each copy of the agent has its own file. In a test instance it's thrown away when the instance stops.
+- **Search is by keyword**, not by meaning. A memory is found when it contains words from the query.
+- **Memory tools go through [permissions](/build/permissions).** If your default policy is `deny`, allow the `memory_*` tools you want.
+- **`autoInject` costs tokens on every request.** Keep it small.

@@ -1,0 +1,81 @@
+---
+title: Security
+description: How OpenHarness protects your cloud account, your keys, your data and your sign-in.
+---
+
+This page explains how OpenHarness handles your AWS account, your keys and your data. For what personal data we collect and how long we keep it, see the [privacy policy](https://openharness.tech/privacy).
+
+## Your AWS account
+
+**No long-lived AWS keys.** You don't give OpenHarness an access key. You create a role in your AWS account with CloudFormation, and that role trusts only your organization's connection. See [Connect AWS](/ship/connect-aws).
+
+- OpenHarness gets a short-lived token for each action, valid for 5 minutes, and exchanges it with AWS for temporary credentials.
+- The role trusts only that one connection of your organization, not OpenHarness in general.
+- The role can act only on resources OpenHarness tagged for that connection and named under `openharness/<connection>`. It can't touch anything else in your account.
+- Only owners and admins can connect or change cloud accounts. Every connection, deploy, key change and removal is recorded in the [audit log](/operate/audit-log).
+
+**On the server we create for your agent:**
+
+- No secrets in the server's launch settings. The agent reads its keys at run time.
+- The server's own role can read only its own two secrets.
+- The instance metadata service requires session tokens (IMDSv2 only).
+- The agent binary and its web server are checked against pinned hashes before they run, and run as unprivileged services.
+
+## Your keys
+
+**Model keys stay in your AWS account.** The model provider keys your deployed agent uses are stored in AWS Secrets Manager in your account. Your agent reads them with its own role and calls your model provider directly. OpenHarness never reads them back. See [Model keys](/ship/model-keys).
+
+**Endpoint API keys are stored hashed.** An API key for your agent's endpoint is shown once, when you create it. OpenHarness and your agent store only a SHA-256 hash of it, and your agent compares keys in constant time. A revoked key stops working within 5 minutes. See [API keys](/ship/api-keys).
+
+**Keys in test instances are held in memory only.** A model key you paste to try an agent in the browser is kept in memory for that test instance. It isn't saved to disk or written to logs.
+
+## Your conversations
+
+Your agent's conversations stay between your agent, your users and your model provider. A deployed agent sends OpenHarness a heartbeat every 5 minutes with **counters only**: requests, errors, tokens and response-time counts, plus its version and whether it's ready. Never prompts, answers, tool arguments or user identifiers. See [Metrics](/operate/metrics).
+
+Alert emails contain the harness name, environment, a short status and a link. Never prompts, keys or request contents. They go only to members of your organization with a verified email address.
+
+## Isolation
+
+**Between organizations.** Every organization's data is separated in the database with row-level security, enforced by the database itself on every query. A request for another organization's data gets "not found".
+
+**Test instances.** Each test instance runs in its own isolated sandbox with no OpenHarness secrets. Test instances stop after 30 idle minutes, and after an hour at most.
+
+**Harness versions** can't be changed once saved. Each carries a SHA-256 of its contents.
+
+## Binaries you download
+
+Binaries are built from pinned sources with no network access, and each build of a saved version is signed. Check a download against the public key at [app.openharness.tech/signing-key.pub](https://app.openharness.tech/signing-key.pub) with `minisign`; the harness's **Builds** section shows the command.
+
+## Stored data
+
+- **Deployment state** (the record of what OpenHarness created in your AWS account) is encrypted before it's stored, and never contains your AWS credentials.
+- **Backups** are kept in private storage. Deployment state in them is encrypted, and database backups contain no plaintext passwords, API keys or tokens.
+- **Traffic** to the app uses HTTPS only (HSTS).
+
+## Audit log
+
+Changes to members, invitations, harnesses, cloud accounts, deployments, API keys and alert settings are recorded with who made them, when and from which IP address. Entries can't be changed or deleted, and they're kept for a year, even after an organization is deleted. See [Audit log](/operate/audit-log).
+
+## Roles
+
+Members get one of five roles, and the API checks the role on every request. Developers can't deploy to production, and only owners can manage other owners. See [Organizations and roles](/account/organizations-and-roles).
+
+## Sign-in
+
+- Passwords of at least 12 characters; passwords found in known data breaches are refused.
+- Email addresses must be verified before you can sign in, create an organization or accept an invitation.
+- Google and GitHub sign-ins are linked to an existing account only when both the provider and your account have verified the same email address.
+- Two-factor authentication with an authenticator app and backup codes, and passkeys.
+- Limits on sign-in and two-factor attempts.
+- A sessions page to sign out other devices. Changing or resetting your password signs out your other devices.
+
+See [Sign-in and account security](/account/sign-in).
+
+## Report a vulnerability
+
+Email [contact@openharness.tech](mailto:contact@openharness.tech), or report it privately on GitHub: [Report a vulnerability](https://github.com/openharness-dev/openharness/security/advisories/new). Please don't open a public issue.
+
+Include what's affected, steps to reproduce, and the impact as you understand it. We acknowledge reports within 3 working days and send an assessment within 10 working days. We credit reporters who want to be named.
+
+When testing against [app.openharness.tech](https://app.openharness.tech), use only accounts and organizations you own. Don't access other people's data, degrade the service, or run automated scans at volume.

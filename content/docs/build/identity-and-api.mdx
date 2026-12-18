@@ -1,0 +1,137 @@
+---
+title: Identity and API
+description: Name your agent and shape the OpenAI-compatible endpoint it serves.
+---
+
+Your agent is a server. Clients talk to it the same way they talk to OpenAI: `POST /v1/chat/completions`. So any OpenAI SDK, LangChain app or IDE plugin can use your agent by changing only the base URL, the API key and the model name. This step sets the agent's name and how that endpoint behaves.
+
+Spec keys: `name`, `description` and `server`.
+
+## Settings
+
+### Agent
+
+<TypeTable
+  type={{
+    name: {
+      type: "string",
+      default: "my-agent",
+      description: "1 to 64 letters, digits, - or _. Used for the binary's filename, logs and traces.",
+    },
+    description: {
+      type: "string",
+      default: "A custom agent built with OpenHarness",
+      description: "A short description of the agent.",
+    },
+    "server.modelId": {
+      type: "string",
+      default: "my-agent",
+      description: "The model name the agent advertises on GET /v1/models. In the builder it follows the name until you change it.",
+    },
+  }}
+/>
+
+The harness name you see in the app's list is separate from the spec's `name`. Renaming the harness doesn't change the spec.
+
+### Endpoint
+
+<TypeTable
+  type={{
+    "server.host": {
+      type: "string",
+      default: "127.0.0.1",
+      description: "Address to listen on. 127.0.0.1 accepts connections from this machine only; 0.0.0.0 accepts them from the network.",
+    },
+    "server.port": {
+      type: "integer",
+      default: "8080",
+      description: "Port to listen on, 1 to 65535.",
+    },
+    "server.requestTimeoutSec": {
+      type: "integer",
+      default: "300",
+      description: "Hard limit in seconds for one chat completion request, tool calls included. 0 means no limit.",
+    },
+  }}
+/>
+
+With the defaults, the base URL is `http://127.0.0.1:8080/v1`. When you run a downloaded binary you can override the host and port at start-up; see [Runtime configuration](/reference/runtime-configuration).
+
+### Authentication
+
+<TypeTable
+  type={{
+    "server.authMode": {
+      type: '"none" | "bearer"',
+      default: "none",
+      description: "none: anyone who can reach the port can use the agent. bearer: clients must send Authorization: Bearer <key>.",
+    },
+    "server.apiKeyEnv": {
+      type: "string",
+      default: "HARNESS_API_KEYS",
+      description: "Name of the environment variable that holds the accepted keys, comma-separated. Required when authMode is bearer.",
+    },
+  }}
+/>
+
+The keys themselves are never in the spec. The running agent reads them from the environment variable you name, for example `HARNESS_API_KEYS="key1,key2"`. An entry can also be written as `sha256:<hex>`, the SHA-256 of a key, so the environment never holds the key in the clear.
+
+### Clients
+
+<TypeTable
+  type={{
+    "server.corsOrigins": {
+      type: "string[]",
+      default: "[]",
+      description: "Origins a browser app may call the agent from. Empty turns CORS off; [\"*\"] allows any origin.",
+    },
+    "server.streamToolEvents": {
+      type: "boolean",
+      default: "false",
+      description: "When streaming, send the agent's activity (plans, tool calls and results) as reasoning_content deltas, so chat UIs can show what the agent is doing.",
+    },
+  }}
+/>
+
+## How the running agent behaves
+
+The agent serves these routes:
+
+| Route | Auth | What it does |
+|---|---|---|
+| `POST /v1/chat/completions` | yes | Runs one turn of the agent. Supports streaming. |
+| `GET /v1/models` | yes | Lists one model, with the id from `server.modelId`. |
+| `GET /v1/models/{id}` | yes | Returns that model, or 404 if the id doesn't match. |
+| `GET /v1/harness` | yes | Returns the running spec (with any inline API keys removed) and the names of its tools. |
+| `GET /healthz` | no | Liveness: the process is up. |
+| `GET /readyz` | no | Readiness: the model key and the accepted keys are set. |
+
+With `bearer` auth on, a request without a matching key gets `401 invalid API key`. If the environment variable is empty, every request fails with a `500` that names it, and `/readyz` reports not ready.
+
+The full request and response format is in the [Agent API reference](/reference/agent-api).
+
+## Example
+
+```json
+{
+  "name": "support-agent",
+  "description": "Answers customer questions",
+  "server": {
+    "host": "0.0.0.0",
+    "port": 8080,
+    "modelId": "support-agent",
+    "authMode": "bearer",
+    "apiKeyEnv": "HARNESS_API_KEYS",
+    "corsOrigins": ["https://app.example.com"],
+    "streamToolEvents": true,
+    "requestTimeoutSec": 300
+  }
+}
+```
+
+## Gotchas
+
+- **The `model` field in a request is ignored.** The agent always runs its own configured model. `server.modelId` is only the name it advertises.
+- **`none` is for localhost.** If the agent listens on `0.0.0.0` or is reachable from the internet, use `bearer`.
+- **CORS only matters for browsers.** Server-side clients don't need `corsOrigins`. When CORS is on, the agent allows the `Authorization` and `Content-Type` headers and your [session header](/build/sessions), and exposes `X-Harness-Trace-Id`.
+- **Agent activity is off by default.** Turn on `streamToolEvents` if your chat UI shows reasoning content; otherwise clients only see the answer.

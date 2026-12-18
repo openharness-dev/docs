@@ -1,0 +1,145 @@
+---
+title: Connect an AWS account
+description: Let OpenHarness deploy into your own AWS account with one CloudFormation stack, short-lived tokens, and a role scoped to what it creates.
+---
+
+Deployments run in **your** AWS account. To allow that, you create one CloudFormation stack. It adds a role that OpenHarness can assume with short-lived tokens, and nothing else. No AWS access keys are created, shared or stored.
+
+<Callout type="info">
+  AWS is available today. Google Cloud and Azure are coming soon.
+</Callout>
+
+## Before you start
+
+You need:
+
+- an **owner** or **admin** role in your OpenHarness organization;
+- your 12-digit **AWS account ID**;
+- permission in that account to create a CloudFormation stack with IAM resources (`CAPABILITY_NAMED_IAM`).
+
+## Connect
+
+<Steps>
+<Step>
+
+### Add the connection
+
+In the app, open **Cloud accounts**. Under **Connect a cloud account**, choose **AWS**, then fill in:
+
+- **Name**: anything that helps you recognize it, such as `Production AWS`.
+- **AWS account ID**: the 12-digit ID.
+- **Default region**: where OpenHarness checks the connection, and the region a new deployment starts with. You can pick another region per deployment.
+
+Select **Add connection**. The connection appears with the status **pending**.
+
+</Step>
+<Step>
+
+### Create the stack
+
+On the connection, select **Download the template**. It downloads `openharness-<id>.yaml`, a template made for this connection only.
+
+Create a stack from it in the AWS account you entered. In the console: **CloudFormation → Create stack → Upload a template file**. Or with the AWS CLI:
+
+```bash
+aws cloudformation deploy --template-file openharness-<id>.yaml \
+  --stack-name openharness-<id> --capabilities CAPABILITY_NAMED_IAM
+```
+
+The app shows the exact file and stack names.
+
+If this account already has another OpenHarness connection, it already trusts OpenHarness's token issuer. Set the stack parameter `CreateOIDCProvider` to `false`, or the stack fails because the provider exists.
+
+</Step>
+<Step>
+
+### Paste the role ARN
+
+When the stack is done, copy its **RoleArn** output. It looks like `arn:aws:iam::123456789012:role/OpenHarnessDeployer-<id>`. Paste it into the connection and select **Verify**.
+
+</Step>
+</Steps>
+
+When the check passes, the connection shows **verified** and you can [deploy](/ship/deploy) to it.
+
+## How the connection works
+
+The stack creates two things:
+
+- an **IAM OIDC provider** for OpenHarness's token issuer, `https://app.openharness.tech/oidc` (skipped when `CreateOIDCProvider` is `false`);
+- one **IAM role**, `OpenHarnessDeployer-<id>`, with an inline policy named `openharness-deploy`.
+
+The role's trust policy accepts only `sts:AssumeRoleWithWebIdentity` with a token from that issuer whose audience is `sts.amazonaws.com` and whose subject is `org:<your org>:connection:<this connection>`. A token for another connection, or another organization, can't assume it.
+
+When OpenHarness needs to act in your account (to verify the connection, deploy, update, pause, save model keys, or remove a deployment), it signs a fresh token for that one job. The token is valid for **5 minutes**. AWS exchanges it for temporary credentials for the role; the role's maximum session is one hour. OpenHarness holds no long-lived AWS credentials.
+
+## What the role can and can't do
+
+Everything a deployment creates carries the tag `openharness:connection` with this connection's ID. Most of the role's permissions only work on resources with that tag, or on names under this connection's prefix (`<id>` below is a 12-character fragment of the connection ID).
+
+| Service | The role can | Scope |
+|---|---|---|
+| EC2 | Run `Describe*` calls | Everything (read-only) |
+| EC2 | Launch instances, create security groups and launch templates | Only when the request tags them with this connection |
+| EC2 | Use existing images, VPCs, subnets and security groups to launch | Needed to launch into your default VPC |
+| EC2 | Stop, start, reboot, terminate, modify and re-tag; change security group rules; update and delete launch templates | Only resources already tagged with this connection |
+| EC2 | Add tags | Only while creating an instance, security group or launch template |
+| Systems Manager | `GetParameter`, `GetParameters` | Used to look up the latest Amazon Linux image |
+| Secrets Manager | Create, describe, update, tag, read and delete secrets | Only secrets named `openharness/<id>/…` |
+| IAM | Create and delete roles and instance profiles, and manage their inline policies | Only under the path `/openharness/<id>/` |
+| IAM | `PassRole` | Only roles under `/openharness/<id>/`, and only to EC2 |
+
+The role can't:
+
+- create IAM users, access keys, or roles outside `/openharness/<id>/`;
+- stop, change or delete instances, security groups or launch templates that don't carry this connection's tag;
+- read or change secrets outside `openharness/<id>/`;
+- touch other services, such as S3, RDS or Lambda.
+
+<Callout type="info">
+  Because the role can read secrets under `openharness/<id>/`, it could technically read your model key secret too. OpenHarness doesn't: it only writes that secret when you save keys from the app. See [Model keys](/ship/model-keys).
+</Callout>
+
+## Verify and check again
+
+**Verify** assumes the role with a fresh token and makes one read-only EC2 call in the default region. It also checks that the role is in the account ID you entered. If it fails, the error from AWS shows on the connection and its status is **failed**; fix the cause and select **Verify** again.
+
+On a verified connection, **Check again** repeats the test.
+
+If AWS refuses the default region (for example, an organization policy allows only some regions), select **Edit** and pick a region the account allows. The same role is checked there straight away; you don't need a new stack.
+
+## Update the stack
+
+New OpenHarness features sometimes need an extra permission. If a deployment fails with **Missing permission in your cloud account**, update the stack:
+
+1. On the verified connection, select **Download the latest template**.
+2. In CloudFormation, open the stack, then **Update → Replace existing template**, and upload the file. Or run the same `aws cloudformation deploy` command as above with the new file.
+3. Select **Retry** on the failed deployment.
+
+## Remove the connection
+
+<Steps>
+<Step>
+
+Remove its deployments first. A connection with live deployments can't be removed. See [Manage a deployment](/ship/manage#remove).
+
+</Step>
+<Step>
+
+On the connection, select **Remove** and confirm. OpenHarness stops using the account.
+
+</Step>
+<Step>
+
+Delete the CloudFormation stack in AWS, so the role goes away too:
+
+```bash
+aws cloudformation delete-stack --stack-name openharness-<id>
+```
+
+</Step>
+</Steps>
+
+<Callout type="warn">
+  If you created two connections in the same account, only the first stack created the OIDC provider. Deleting that stack also deletes the provider, and the other connection stops working. Delete the stacks together, or keep the one that owns the provider.
+</Callout>

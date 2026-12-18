@@ -1,0 +1,173 @@
+---
+title: Model
+description: Pick the provider and model, set sampling, and add a fallback chain for outages.
+---
+
+The model is a swappable part of the harness. You choose which provider and model the agent calls, how it samples, how hard it retries, and which other models to try when the first one is down or rate-limited.
+
+Spec key: `model`. The builder calls this step **Model adapter**.
+
+## Providers
+
+OpenHarness speaks two protocols:
+
+- **`openai`**: any OpenAI-compatible Chat Completions API. DeepSeek, OpenAI, OpenRouter, Ollama, vLLM, Groq and many others use it. The agent calls `<baseUrl>/chat/completions`.
+- **`anthropic`**: Anthropic's Messages API. The agent calls `<baseUrl>/v1/messages` and translates messages, tools and streaming for you.
+
+The builder's **Quick fill** buttons set the provider, model, base URL and key variable in one click:
+
+| Quick fill | `provider` | `baseUrl` | `model` | `apiKeyEnv` |
+|---|---|---|---|---|
+| DeepSeek | `openai` | `https://api.deepseek.com/v1` | `deepseek-chat` | `DEEPSEEK_API_KEY` |
+| OpenAI | `openai` | `https://api.openai.com/v1` | `gpt-4.1` | `OPENAI_API_KEY` |
+| Anthropic | `anthropic` | `https://api.anthropic.com` | `claude-sonnet-5-5` | `ANTHROPIC_API_KEY` |
+| Ollama (local) | `openai` | `http://localhost:11434/v1` | `llama3.1` | (none) |
+| OpenRouter | `openai` | `https://openrouter.ai/api/v1` | `deepseek/deepseek-chat` | `OPENROUTER_API_KEY` |
+
+## Settings
+
+### Primary model
+
+<TypeTable
+  type={{
+    provider: {
+      type: '"openai" | "anthropic"',
+      default: "openai",
+      description: "Which protocol to speak.",
+    },
+    model: {
+      type: "string",
+      default: "deepseek-chat",
+      description: "The provider's model name. Required.",
+    },
+    baseUrl: {
+      type: "string",
+      default: "https://api.deepseek.com/v1",
+      description: "The provider's API base URL. Required.",
+    },
+    apiKeyEnv: {
+      type: "string",
+      default: "DEEPSEEK_API_KEY",
+      description: "Name of the environment variable that holds the API key. The agent reads it when it runs. Leave empty for keyless local servers.",
+    },
+  }}
+/>
+
+### Sampling
+
+<TypeTable
+  type={{
+    temperature: {
+      type: "number | null",
+      default: "0.3",
+      description: "0 to 2. Leave it out to use the provider's default.",
+    },
+    topP: {
+      type: "number | null",
+      default: "not set",
+      description: "0 to 1. Leave it out to use the provider's default.",
+    },
+    maxTokens: {
+      type: "integer",
+      default: "4096",
+      description: "Maximum output tokens per model call. 0 lets the provider decide (Anthropic requires a value, so 0 becomes 4096 there).",
+    },
+    reasoningEffort: {
+      type: '"" | "low" | "medium" | "high"',
+      default: "not set",
+      description: "Sent as reasoning_effort to OpenAI-compatible reasoning models. Not sent to Anthropic.",
+    },
+  }}
+/>
+
+### Reliability
+
+<TypeTable
+  type={{
+    timeoutSec: {
+      type: "integer",
+      default: "120",
+      description: "Timeout in seconds for one model call. 0 means 120.",
+    },
+    retries: {
+      type: "integer",
+      default: "2",
+      description: "How many times to retry a failing call before moving to the next fallback.",
+    },
+    clientParamPolicy: {
+      type: '"respect" | "ignore"',
+      default: "respect",
+      description: "respect: a client's temperature, top_p and max_tokens (or max_completion_tokens) override yours. ignore: always use the values here.",
+    },
+  }}
+/>
+
+### Advanced request shaping
+
+<TypeTable
+  type={{
+    extraHeaders: {
+      type: "object (string values)",
+      default: "{}",
+      description: "Headers added to every model request, for example HTTP-Referer for OpenRouter.",
+    },
+    extraBody: {
+      type: "object",
+      default: "{}",
+      description: "Fields merged into every request body, for provider-specific switches. They override the fields OpenHarness sets.",
+    },
+  }}
+/>
+
+### Fallback chain
+
+<TypeTable
+  type={{
+    fallbacks: {
+      type: "array of { provider, baseUrl, model, apiKeyEnv }",
+      default: "[]",
+      description: "Models to try, in order, when the primary model fails after its retries. Each entry is checked like the primary: provider, model and baseUrl are required.",
+    },
+  }}
+/>
+
+## How the running agent behaves
+
+- Every model call streams from the provider, so answers can reach your client as they're generated.
+- A call is retried on HTTP 429, any 5xx and network errors, with a growing pause between attempts. Other errors, such as 400 or 401, aren't retried on that model.
+- When a model gives up, the agent moves to the next fallback, which gets the same number of retries. If every model fails, the request fails.
+- Sampling settings, `timeoutSec`, `extraHeaders` and `extraBody` apply to every model in the chain.
+- With the `anthropic` provider, `topP` is only sent when `temperature` isn't set.
+
+## Example
+
+```json
+{
+  "model": {
+    "provider": "anthropic",
+    "baseUrl": "https://api.anthropic.com",
+    "model": "claude-sonnet-5-5",
+    "apiKeyEnv": "ANTHROPIC_API_KEY",
+    "temperature": 0.3,
+    "maxTokens": 4096,
+    "timeoutSec": 120,
+    "retries": 2,
+    "clientParamPolicy": "respect",
+    "fallbacks": [
+      {
+        "provider": "openai",
+        "baseUrl": "https://api.openai.com/v1",
+        "model": "gpt-4.1",
+        "apiKeyEnv": "OPENAI_API_KEY"
+      }
+    ]
+  }
+}
+```
+
+## Gotchas
+
+- **Keys live in the environment, not the spec.** The spec only names the variable. Saved harnesses are shared with your organization, so the editor flags a spec that contains an inline `apiKey` and offers to remove it. How keys reach a download or a deployment is covered in [Model keys](/ship/model-keys).
+- **Every fallback needs its own key variable** if it's on a different provider.
+- **`baseUrl` for Anthropic has no `/v1`.** The agent adds `/v1/messages` itself. For OpenAI-compatible providers, include `/v1` (or whatever path comes before `/chat/completions`).
+- **`localhost` means the machine the agent runs on.** An Ollama base URL like `http://localhost:11434/v1` works in a binary on your laptop, not in a test instance.

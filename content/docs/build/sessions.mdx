@@ -1,0 +1,75 @@
+---
+title: Sessions
+description: Keep the API stateless like OpenAI's, or let the agent store each conversation's history itself.
+---
+
+A session is one conversation. By default the agent is stateless, exactly like OpenAI's API: the client sends the whole message history with every request and nothing is stored. In server mode the agent keeps the history itself, so a client can send only the newest message.
+
+Spec key: `sessions`.
+
+## Settings
+
+<TypeTable
+  type={{
+    mode: {
+      type: '"stateless" | "server"',
+      default: "stateless",
+      description: "stateless: nothing is stored. server: the agent keeps an append-only log per session.",
+    },
+    headerName: {
+      type: "string",
+      default: "X-Session-Id",
+      description: "The request header clients put their session id in. Server mode only.",
+    },
+    dir: {
+      type: "string",
+      default: "./harness-data/sessions",
+      description: "Directory for the session logs, relative to where the agent runs. Server mode only.",
+    },
+    maxMessages: {
+      type: "integer",
+      default: "200",
+      description: "How many of a session's most recent messages are loaded into each request. 0 means all. Server mode only.",
+    },
+  }}
+/>
+
+## How the running agent behaves
+
+In server mode:
+
+1. The client sends a session id in the header, for example `X-Session-Id: chat-42`. Any id works; the client picks it.
+2. The agent loads that session's stored history (the last `maxMessages` messages) and adds the new messages from the request.
+3. After the turn, it appends the new user message, the tool calls and results, and the final answer to the session's log. One file per session, one JSON message per line.
+
+The client may send just the newest user message, or the full transcript as most chat UIs do. The agent compares the user messages with the stored ones and only adds what's new. A request with a single user message is always treated as new.
+
+If the header is missing, the agent uses the request's `user` field as the session id. If both are missing, that request is stateless.
+
+```bash
+curl http://127.0.0.1:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -H "X-Session-Id: chat-42" \
+  -d '{"model": "my-agent", "messages": [{"role": "user", "content": "And in Celsius?"}]}'
+```
+
+## Example
+
+```json
+{
+  "sessions": {
+    "mode": "server",
+    "headerName": "X-Session-Id",
+    "dir": "./harness-data/sessions",
+    "maxMessages": 200
+  }
+}
+```
+
+## Gotchas
+
+- **The log is what the model saw.** Messages are stored after input [guardrails](/build/guardrails) run, so redacted text stays redacted, and the stored answer is the one the client received.
+- **The log grows; `maxMessages` limits what's loaded.** Older messages stay in the file but aren't sent to the model. [Context management](/build/context) can shrink what is sent further.
+- **Session files live on the machine the agent runs on.** Each copy of the agent has its own. In a test instance they're thrown away when it stops.
+- **Treat session ids like secrets.** Anyone who can call the agent and knows an id can continue that conversation.
+- **Stateless mode ignores the header.** Clients must send the full history every time.

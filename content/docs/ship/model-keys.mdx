@@ -1,0 +1,68 @@
+---
+title: Model keys
+description: Give a deployed agent its model provider key. It lives only in a secret in your AWS account, never with OpenHarness.
+---
+
+A deployed agent calls your model provider directly, with your key. That key lives in **one place**: a Secrets Manager secret in your own AWS account. OpenHarness doesn't store it.
+
+## Which keys the agent needs
+
+When OpenHarness deploys, it works out which environment variables the agent reads for secrets:
+
+- the API key variable of the model (for example `DEEPSEEK_API_KEY`);
+- the API key variables of any fallback models;
+- any `${VAR}` references in the spec, such as in MCP server or HTTP tool headers.
+
+It creates a secret named `openharness/<id>/<name>/env` with each of those names and an empty value. The deployment's **Settings** tab lists the names and the secret.
+
+Variables whose names start with `OPENHARNESS_` are not on the list; they're reserved for OpenHarness.
+
+## Set keys from the app
+
+<Steps>
+<Step>
+
+Open the deployment and go to the **Settings** tab. The **Your model keys** panel shows a field for each key.
+
+</Step>
+<Step>
+
+Fill in **every** key and select **Save keys**. Each value can be up to 8 KB.
+
+</Step>
+</Steps>
+
+The values go from the app straight to the secret in your AWS account, through the connection's role. OpenHarness doesn't keep them, write them to its database, or log them; it records only which names were saved, when, and by whom. The form clears afterwards.
+
+Each save **replaces the whole secret** with exactly the keys listed, so you always enter all of them.
+
+## Set keys with the AWS CLI
+
+You can also write the secret yourself, in the AWS console or with the CLI. The **Settings** tab shows this command with your region, secret name and key names filled in:
+
+```bash
+aws secretsmanager put-secret-value --region us-east-1 \
+  --secret-id openharness/<id>/<name>/env \
+  --secret-string '{"DEEPSEEK_API_KEY":"sk-..."}'
+```
+
+The value must be a JSON object of names to string values.
+
+## When the agent picks them up
+
+The agent re-reads its secrets every **5 minutes**, so new or rotated keys take effect within 5 minutes, without a restart or redeploy.
+
+Until a model key is set, the agent runs but reports **not ready**: its heartbeat says so, and the deployment page shows "Not ready usually means a model key is missing". Its readiness check, `GET /readyz`, returns `503` with a `model_key` check such as `DEEPSEEK_API_KEY is not set`. See [Agent API](/reference/agent-api#health-and-readiness). If a deployment stays not ready, you may also get a [not ready alert](/operate/alerts).
+
+## What OpenHarness can see
+
+- OpenHarness created the secret empty and never reads it.
+- When you save keys from the app, they pass through OpenHarness only for that request, on their way to AWS.
+- The server's instance role can read only this secret and the platform secret.
+- Removing the deployment deletes this secret, without a recovery window. See [Manage a deployment](/ship/manage#remove).
+
+The connection's role is allowed to read secrets under the connection's prefix, so it could technically read this one; OpenHarness doesn't use that permission for your model keys. See [what the role can do](/ship/connect-aws#what-the-role-can-and-cant-do).
+
+## Downloaded binaries
+
+A [downloaded binary](/ship/download) reads model keys from its environment, or from a secret source you point it at with `--secrets`. See [Runtime configuration](/reference/runtime-configuration#secrets).

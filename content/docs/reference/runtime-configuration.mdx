@@ -1,0 +1,137 @@
+---
+title: Runtime configuration
+description: Command-line flags and environment variables of the agent binary, including API keys, model keys, secret sources and heartbeats.
+---
+
+An agent binary has its spec built in, so it needs no configuration file. Flags and environment variables change where it listens and where it finds secrets. Everything else (model, tools, prompt, auth mode) comes from the spec; see [Build a harness](/build).
+
+## Flags
+
+<TypeTable
+  type={{
+    "--host": { type: "string", description: "Address to listen on. Overrides the spec. Use 0.0.0.0 to accept connections from other machines." },
+    "--port": { type: "integer", description: "Port to listen on. Overrides the spec and PORT." },
+    "--spec": { type: "path", description: "Run a harness spec from a JSON file instead of the built-in one." },
+    "--secrets": { type: "string", description: "Load environment variable values from a secret source: aws-sm:<ARN or name> or file:<path.json>, comma-separated for several. Same as OPENHARNESS_SECRETS. See Secrets below." },
+    "--print-spec": { type: "boolean", description: "Print the effective spec as JSON, after --host and --port, and exit." },
+    "--check": { type: "boolean", description: "Validate the spec, print \"spec OK: <name>\", and exit. Exits with status 1 and lists the problems if it's invalid." },
+    "--healthcheck": { type: "boolean", description: "Call GET /healthz on 127.0.0.1 at the configured port and exit with 0 if it answers 200, else 1. For container health checks." },
+    "--version": { type: "boolean", description: "Print the runtime version and exit." },
+  }}
+/>
+
+```bash
+./support-bot-linux-amd64 --host 0.0.0.0 --port 9000
+./support-bot-linux-amd64 --print-spec > support-bot.json
+./support-bot-linux-amd64 --check
+```
+
+By default the binary listens on `127.0.0.1:8080`, unless the spec sets another host or port.
+
+## Environment variables
+
+<TypeTable
+  type={{
+    PORT: { type: "integer", description: "Port to listen on, when --port isn't given. Overrides the spec." },
+    OPENHARNESS_SECRETS: { type: "string", description: "Default for --secrets." },
+    OPENHARNESS_DRAIN_SECONDS: { type: "integer", description: "On shutdown, how long to keep serving in-flight requests while /readyz reports not ready, so a load balancer can stop sending traffic. Up to 60.", default: "0" },
+    OPENHARNESS_HEARTBEAT_SECONDS: { type: "integer", description: "Seconds between heartbeats, from 30 to 3600. Other values are ignored.", default: "300 (5 minutes)" },
+    AWS_REGION: { type: "string", description: "Region for an aws-sm: secret given by name. Not needed with a full ARN, or on EC2." },
+    AWS_DEFAULT_REGION: { type: "string", description: "Used when AWS_REGION isn't set." },
+    AWS_ACCESS_KEY_ID: { type: "string", description: "With AWS_SECRET_ACCESS_KEY (and AWS_SESSION_TOKEN for temporary credentials): credentials for aws-sm: sources. Without them, the instance role is used on EC2." },
+  }}
+/>
+
+The binary also reads the variables its spec names:
+
+- the **model key** variable, such as `DEEPSEEK_API_KEY` (and one per fallback model);
+- the **API keys** variable, `HARNESS_API_KEYS` by default, when API keys are on;
+- any `${VAR}` used in the spec, for example in tool or MCP server headers.
+
+The editor's **How to run** section and the Docker bundle's `README.md` list the ones your binary reads.
+
+## Model keys
+
+The spec names the environment variable that holds each model's API key (see [Model](/build/model)). Set it before you start the binary:
+
+```bash
+export DEEPSEEK_API_KEY="sk-..."
+./support-bot-linux-amd64
+```
+
+If the variable is empty, the agent still starts, but `/readyz` reports `not_ready` with a `model_key` check until it's set. A key can also come from a [secret source](#secrets).
+
+In a deployment, model keys live in a secret in your AWS account. See [Model keys](/ship/model-keys).
+
+## API keys
+
+When the spec's auth mode is `bearer`, the agent accepts the keys listed in the variable the spec names (`HARNESS_API_KEYS` by default). List several keys separated by commas. Each entry is either:
+
+- a key in plain text, or
+- `sha256:` followed by the hex SHA-256 of a key, so the key itself isn't stored where the agent runs.
+
+```bash
+export HARNESS_API_KEYS="key-for-app,sha256:$(printf %s 'key-for-ci' | shasum -a 256 | cut -d' ' -f1)"
+```
+
+Callers send one of the keys as `Authorization: Bearer <key>`. The agent compares it with every entry in constant time. If API keys are on but the variable is empty, requests get `500` and `/readyz` reports `not_ready`.
+
+In a deployment, OpenHarness turns API keys on and manages the list for you. See [API keys](/ship/api-keys).
+
+## Secrets
+
+Instead of setting secrets as environment variables, you can point the binary at a **secret source** with `--secrets` or `OPENHARNESS_SECRETS`. A source holds a JSON object of variable names to string values:
+
+```json
+{ "DEEPSEEK_API_KEY": "sk-...", "HARNESS_API_KEYS": "sha256:..." }
+```
+
+| Source | Reads |
+|---|---|
+| `aws-sm:<ARN or name>` | An AWS Secrets Manager secret's value. Credentials come from `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` if set, else from the EC2 instance role (IMDSv2). The region comes from the ARN, else `AWS_REGION` or `AWS_DEFAULT_REGION`, else the instance's region. |
+| `file:<path>` | A JSON file. |
+
+```bash
+./support-bot-linux-amd64 --secrets file:/etc/support-bot/secrets.json
+./support-bot-linux-amd64 --secrets aws-sm:arn:aws:secretsmanager:us-east-1:123456789012:secret:support-bot-AbCdEf
+```
+
+How sources behave:
+
+- **They win over the environment.** Wherever the spec refers to a variable (model keys, API keys, `${VAR}` references), a value from the source is used first, then the process environment.
+- **Several sources** can be given, comma-separated. Later ones win. An empty value never hides a value from an earlier source or the environment.
+- **Start-up.** The binary tries to load the sources for about a minute (the network or an instance role can take a moment on a fresh server), then exits with an error if it can't.
+- **Refresh.** It re-reads the sources every 5 minutes, so rotated keys apply without a restart. If a refresh fails, it keeps the last values it loaded and logs the error.
+
+A deployed agent uses two `aws-sm:` sources: the platform secret, managed by OpenHarness, and your model key secret.
+
+## Heartbeats
+
+A deployed agent sends a **heartbeat** to OpenHarness every 5 minutes, and once when it starts. It's what powers the deployment's [metrics](/operate/metrics) and [alerts](/operate/alerts). A heartbeat carries only:
+
+- the runtime version, agent name, instance ID, start time and uptime;
+- whether the agent is ready;
+- counts since the last heartbeat: requests, errors, input and output tokens, and a latency histogram.
+
+It never includes prompts, replies, tool arguments or user identifiers.
+
+Set `OPENHARNESS_HEARTBEAT_SECONDS` to a whole number from **30 to 3600** to change the interval. Any other value is ignored and the default of 5 minutes applies. The agent reads it before every heartbeat, so it can also come from a secret source and change without a restart.
+
+Heartbeats are on only when OpenHarness configures them: a deployment's platform secret holds the heartbeat address and a per-deployment token (`OPENHARNESS_HEARTBEAT_URL` and `OPENHARNESS_DEPLOYMENT_TOKEN`). Don't change them. A **downloaded binary** has neither, so it sends no heartbeats.
+
+If a heartbeat can't be delivered because of a network error or a temporary server error, its counts go with the next one. The agent logs the first failure and then every tenth.
+
+## Shutdown
+
+On `SIGINT` or `SIGTERM`, the agent marks itself not ready (`/readyz` returns `503` with a `draining` check), waits `OPENHARNESS_DRAIN_SECONDS` if set, then gives in-flight requests up to 10 seconds to finish.
+
+## In a deployment
+
+OpenHarness runs the agent on its server as:
+
+```bash
+openharness-agent --host 127.0.0.1 --port 8080 \
+  --secrets aws-sm:<platform secret ARN>,aws-sm:<model key secret ARN>
+```
+
+with `AWS_REGION` set to the deployment's region and `OPENHARNESS_DRAIN_SECONDS=5`. HTTPS is handled in front of it. It always requires API keys, read from the platform secret, whatever auth mode the spec sets. See [Deploy to AWS](/ship/deploy).

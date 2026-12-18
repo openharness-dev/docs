@@ -1,0 +1,86 @@
+---
+title: Metrics
+description: Requests, errors, latency and uptime for a deployment, from the agent's heartbeats.
+---
+
+Every deployment has a **Metrics** tab. Open a deployment from **Deployments** in [the app](https://app.openharness.tech), then pick **Metrics**.
+
+## Where the numbers come from
+
+A deployed agent sends a **heartbeat** to OpenHarness every 5 minutes. A heartbeat carries counters for the period since the last one:
+
+- requests and failed requests (a request is one call to the [agent API](/reference/agent-api); it fails when the agent returns an error),
+- tokens in and out, as reported by your model provider,
+- a count of requests per response-time range,
+- the agent's version, instance, uptime and whether it's ready.
+
+Heartbeats never carry prompts, answers, tool arguments or anything that identifies your users. Nothing from a conversation leaves your deployment.
+
+<Callout type="info">
+  Heartbeats are also what [alerts](/operate/alerts) watch. A deployment that stops sending them is reported as down.
+</Callout>
+
+## Period
+
+Pick a period from the menu. Each chart splits it into intervals:
+
+| Period | One interval |
+|---|---|
+| Last hour | 10 minutes |
+| Last 24 hours (default) | 30 minutes |
+| Last 7 days | 1 hour |
+| Last 30 days | 6 hours |
+| Last 90 days | 1 day |
+
+The charts reach back up to 90 days. If there were no heartbeats in the period, the tab says so instead of drawing charts.
+
+## Tiles
+
+Four totals for the whole period sit above the charts:
+
+| Tile | What it shows |
+|---|---|
+| Requests | Requests the agent served |
+| Error rate | Failed requests as a share of all requests |
+| p95 latency | The response time 95% of requests stayed under |
+| Uptime | Heartbeats received as a share of those expected (one every 5 minutes), counted from the first heartbeat in the period |
+
+## Charts
+
+- **Requests:** bars per interval, split into **Succeeded** and **Failed**.
+- **Latency:** **p95** (solid line) and **p50** (dashed line) per interval. Intervals with no requests leave a gap.
+- **Uptime:** heartbeats received out of those expected in each interval.
+
+Hover over a chart to see one interval's numbers. Select **Show as a table** for the same data as a table: interval, requests, failed, p50, p95 and heartbeats received out of expected.
+
+### How latency is measured
+
+The agent counts each request into one of these response-time ranges: up to 100 ms, 250 ms, 500 ms, 1 s, 2.5 s, 5 s, 10 s, 30 s, 60 s, and over 60 s. Percentiles are read from these counts, so they show as an upper bound, for example **≤ 500 ms**. A percentile in the last range shows as **> 60 s**.
+
+## Daily totals
+
+Below the charts, **Daily totals (last 30 days)** lists one row per UTC day:
+
+| Column | What it shows |
+|---|---|
+| Day (UTC) | The day |
+| Requests | Requests served |
+| Errors | Failed requests |
+| Tokens in / out | Tokens sent to and received from your model provider |
+| p95 | The response time 95% of that day's requests stayed under |
+
+Daily totals aren't removed after 90 days like the chart data. Today's row can trail by up to 15 minutes.
+
+## Last heartbeat
+
+The deployment's **Overview** tab shows **Last heartbeat**: when the agent last reported, with its runtime version and instance. It adds **not ready** when the agent reports it can't serve requests, which usually means a model key is missing. See [Model keys](/ship/model-keys).
+
+The **Deployments** list shows the last heartbeat of every deployment. **Never** means the agent hasn't reported yet.
+
+## Related
+
+<Cards>
+  <Card title="Alerts" href="/operate/alerts" />
+  <Card title="Manage deployments" href="/ship/manage" />
+  <Card title="Plans and billing" href="/account/plans-and-billing" />
+</Cards>

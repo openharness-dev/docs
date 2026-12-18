@@ -1,0 +1,18 @@
+{
+  "title": "OpenHarness",
+  "pages": [
+    "---Get started---",
+    "index",
+    "quickstart",
+    "---Learn---",
+    "concepts",
+    "build",
+    "testing",
+    "ship",
+    "operate",
+    "---Reference---",
+    "reference",
+    "account",
+    "security"
+  ]
+}

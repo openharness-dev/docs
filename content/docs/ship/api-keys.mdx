@@ -1,0 +1,63 @@
+---
+title: API keys
+description: Create, use and revoke the keys callers need to reach a deployment's endpoint.
+---
+
+Every request to a deployment's endpoint needs an **API key**, sent as a bearer token. Each deployment has its own keys. Give each caller (an app, a team, a test script) its own key, so you can revoke one without touching the others.
+
+```bash
+curl https://support-bot-x2m4a.run.openharness.tech/v1/chat/completions \
+  -H "Authorization: Bearer ohk_..." \
+  -H "Content-Type: application/json" \
+  -d '{"model":"agent","messages":[{"role":"user","content":"hi"}]}'
+```
+
+Keys start with `ohk_`. A request with a missing or wrong key gets `401` with the message `invalid API key`. See [Agent API](/reference/agent-api#errors).
+
+## The first key
+
+When you [create a deployment](/ship/deploy), OpenHarness makes its first key, labelled **Default**, and shows it once. Copy it then.
+
+## Create a key
+
+<Steps>
+<Step>
+
+Open the deployment and go to the **API keys** tab.
+
+</Step>
+<Step>
+
+Enter a **Label** that says who uses it, such as `Website chat`, and select **Create key**.
+
+</Step>
+<Step>
+
+Copy the key from the box that appears. It's shown **once**; you can't see it again later.
+
+</Step>
+</Steps>
+
+The list shows each key's label, the first characters of the key (for example `ohk_3fA9xQ2b…`), when it was created and by whom, and whether it's revoked.
+
+A deployment can have up to **20 active keys**. Revoke one to make room.
+
+## Revoke a key
+
+In the **API keys** tab, select **Revoke** next to the key and confirm. Callers using it get `401` within about 5 minutes. Revoking can't be undone; create a new key instead.
+
+## How keys are stored and checked
+
+- OpenHarness stores only each key's **SHA-256 hash**, never the key itself. That's why it's shown once.
+- When you create or revoke a key, OpenHarness writes the hashes of all active keys to the deployment's platform secret in your AWS account (`openharness/<id>/<name>/platform`).
+- The agent re-reads that secret every 5 minutes. For each request, it hashes the bearer token and compares it with every active hash in constant time.
+
+So a new key starts working, and a revoked key stops working, within about 5 minutes, without a restart. If the deployment isn't `active` when you change keys (for example, it's paused or updating), the next deploy writes the current keys.
+
+## Who can manage keys
+
+Anyone who can deploy to the deployment's environment can create and revoke its keys: developers for dev and staging, owners and admins for production. Creating and revoking keys is recorded in the deployment's events and the audit log.
+
+## Downloaded binaries
+
+Keys created here are for deployments only. A [downloaded binary](/ship/download) reads its accepted keys from an environment variable you set, when its spec turns API keys on. See [Identity and API](/build/identity-and-api) and [Runtime configuration](/reference/runtime-configuration#api-keys).

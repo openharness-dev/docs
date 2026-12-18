@@ -1,0 +1,93 @@
+---
+title: Quickstart
+description: From sign-up to a running agent with an HTTPS endpoint, in about ten minutes.
+---
+
+You'll create a harness from a preset, test it in the browser, save a version, and then either download it or deploy it to your AWS account.
+
+**You need:** an API key from a model provider (for example OpenAI, OpenRouter, DeepSeek or Anthropic). To deploy, you also need an AWS account where you can create a CloudFormation stack.
+
+<Steps>
+<Step>
+
+### Create your account
+
+Sign up at [app.openharness.tech](https://app.openharness.tech/sign-up) with your email, Google or GitHub, and confirm your email address. You start in your own workspace (an [organization](/concepts/organizations)); you can invite teammates later.
+
+</Step>
+<Step>
+
+### Create a harness
+
+Open **Harnesses → New harness**, give it a name and pick a preset: **Minimal**, **Research assistant**, **Coding agent**, **Support agent**, or **Defaults** for a blank spec. The builder opens with the preset's settings filled in.
+
+</Step>
+<Step>
+
+### Shape it
+
+Walk through the builder's steps: [identity and API](/build/identity-and-api), [model](/build/model), [system prompt](/build/system-prompt), [tools](/build/tools) and the rest. Each step explains what it does. Your changes save automatically as a draft.
+
+</Step>
+<Step>
+
+### Test it
+
+Open the **Test** step, paste your model provider's key and chat with the agent. You see each tool call and a trace of what happened. The key is held in memory for that test only and never stored. See [Testing](/testing).
+
+</Step>
+<Step>
+
+### Save a version
+
+When it behaves the way you want, **save a version** with a short message. Versions are fixed: you can compare them, restore an older one into the draft, and build or deploy any of them. See [Versions and environments](/concepts/versions-and-environments).
+
+</Step>
+<Step>
+
+### Ship it
+
+<Tabs items={['Download', 'Deploy to AWS']}>
+<Tab value="Download">
+
+On the harness page, build the version for your platform and **download** the binary. Run it with your model key in the environment, and it serves the [agent API](/reference/agent-api) on your machine, by default at `127.0.0.1:8080`:
+
+```bash
+curl http://127.0.0.1:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"model":"my-agent","messages":[{"role":"user","content":"hi"}]}'
+```
+
+The address, the model ID (`my-agent` unless you changed it in [Identity and API](/build/identity-and-api)) and other settings come from your spec, and `--host` and `--port` override the address. See [Download a binary](/ship/download).
+
+</Tab>
+<Tab value="Deploy to AWS">
+
+1. **Connect AWS:** in **Cloud accounts**, add your AWS account and create the CloudFormation stack it gives you. No AWS keys are shared. See [Connect AWS](/ship/connect-aws).
+2. **Point an environment at your version:** on the harness page, promote the version to an environment such as **dev**.
+3. **Deploy:** in **Deployments → New deployment**, pick the harness, the environment, your AWS account, a region and an instance size. The app shows the expected AWS cost.
+4. **Add your model key:** when the deployment is active, open its **Settings** tab and save your model provider's key. It goes straight into a secret in your AWS account. See [Model keys](/ship/model-keys).
+5. **Call it** with the API key shown when you created the deployment:
+
+```bash
+curl https://<your-deployment>.run.openharness.tech/v1/chat/completions \
+  -H "Authorization: Bearer $OPENHARNESS_API_KEY" -H "Content-Type: application/json" \
+  -d '{"model":"my-agent","messages":[{"role":"user","content":"hi"}]}'
+```
+
+See [Deploy](/ship/deploy).
+
+</Tab>
+</Tabs>
+
+</Step>
+</Steps>
+
+## Next steps
+
+<Cards>
+  <Card title="Watch it run" href="/operate/metrics">Requests, latency and uptime on the deployment's Metrics tab.</Card>
+  <Card title="Get alerts" href="/operate/alerts">Email when an agent goes down, isn't ready or returns many errors.</Card>
+  <Card title="Ship changes" href="/ship/manage">Update to a new version with no downtime, or roll back.</Card>
+  <Card title="Bring your team" href="/account/organizations-and-roles">Invite members and give them roles.</Card>
+</Cards>

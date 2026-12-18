@@ -1,0 +1,92 @@
+---
+title: System prompt
+description: Compose the instructions the model sees on every request, and decide what happens to a client's own system message.
+---
+
+The system prompt is the agent's standing instructions. OpenHarness doesn't send a fixed string: it assembles the prompt on every request from your base instructions, optional sections, the date, and what other components add (skills, memory, hooks). This step controls that assembly.
+
+Spec key: `prompt`.
+
+## Settings
+
+<TypeTable
+  type={{
+    system: {
+      type: "string",
+      default: "You are a helpful, precise assistant. Use tools when they help, and say so when you are unsure.",
+      description: "The base instructions: the agent's persona and rules. Sent first on every request.",
+    },
+    sections: {
+      type: "array of { title, content, enabled }",
+      default: "[]",
+      description: "Optional named blocks added after the base prompt, in order. Turn one off to keep it without sending it.",
+    },
+    includeDateTime: {
+      type: "boolean",
+      default: "true",
+      description: "Add the current date and time. Models don't know today's date; this fixes \"what day is it\" mistakes.",
+    },
+    includeToolSummary: {
+      type: "boolean",
+      default: "false",
+      description: "Add a list of the agent's tools with their descriptions. Usually unnecessary, since tools are also sent to the model as schemas.",
+    },
+    clientSystemPolicy: {
+      type: '"append" | "replace" | "ignore"',
+      default: "append",
+      description: "What to do with system messages the client sends. See below.",
+    },
+  }}
+/>
+
+### Client system messages
+
+Clients can send their own `system` (or `developer`) messages. You decide what happens to them:
+
+| `clientSystemPolicy` | Effect |
+|---|---|
+| `append` | Your prompt comes first. The client's system messages are added at the end under **Additional instructions from the caller**. |
+| `replace` | The client's system messages take the place of your base `system` text. Everything else in the assembly below is still added. If the client sends none, your base text is used. |
+| `ignore` | Client system messages are dropped. Your prompt always wins. |
+
+## How the prompt is assembled
+
+On each request the agent builds the system prompt from these parts, in this order, skipping any that are empty:
+
+1. Your base `system` text (or the client's, with `replace`).
+2. Each enabled section, as `## <title>` followed by its content.
+3. `Current date and time: ...`, if `includeDateTime` is on.
+4. `## Available tools`, if `includeToolSummary` is on (not in the single-shot loop).
+5. `## Skills`: the skill index or the full skills, from [Skills](/build/skills).
+6. `## Notes`: your static notes, from [Memory](/build/memory).
+7. `## What you remember`: recent saved memories, plus a line telling the model to use the memory tools, if persistent memory is on.
+8. `## Context from hooks`: text injected by `turn_start` [hooks](/build/hooks).
+9. `## Additional instructions from the caller`: the client's system messages, with `append`.
+
+The builder shows an **Assembled prompt preview** with a character count and a rough token estimate. It's an approximation: the real agent fills in the date, memories and the client's message per request.
+
+## Example
+
+```json
+{
+  "prompt": {
+    "system": "You are a friendly support agent. Be concise, never invent policy, and escalate when unsure.",
+    "sections": [
+      {
+        "title": "Style guide",
+        "content": "Use plain English. No more than three short paragraphs.",
+        "enabled": true
+      }
+    ],
+    "includeDateTime": true,
+    "includeToolSummary": false,
+    "clientSystemPolicy": "append"
+  }
+}
+```
+
+## Gotchas
+
+- **Everything in the prompt costs tokens on every request.** Long sections, eager skills and many auto-injected memories add up. Use [progressive skills](/build/skills) for long playbooks.
+- **`replace` doesn't remove the rest.** Sections, skills, notes and memories are still added after the client's text. Use it to let a caller swap the persona, not to strip the harness.
+- **Sub-agents don't get this prompt.** Each [sub-agent](/build/sub-agents) has its own system prompt (plus the date, if `includeDateTime` is on).

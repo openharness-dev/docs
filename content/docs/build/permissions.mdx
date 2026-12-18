@@ -1,0 +1,113 @@
+---
+title: Permissions
+description: Decide which tools may run, with allow and deny rules or an approval webhook, and confine file and shell tools to a workspace.
+---
+
+An API has no human to click **Approve**. So OpenHarness decides tool permissions with rules: allow, deny, or ask a webhook you run. Anything without a rule falls back to a default. This step also sets the workspace that file and shell tools can't leave.
+
+Spec key: `permissions`. The builder calls this step **Permissions & sandbox**.
+
+## Settings
+
+<TypeTable
+  type={{
+    defaultPolicy: {
+      type: '"allow" | "deny"',
+      default: "allow",
+      description: "The policy for tools without a rule. deny is safest for exposed deployments.",
+    },
+    toolPolicies: {
+      type: "object: tool name → \"allow\" | \"deny\" | \"webhook\"",
+      default: "{\"shell\": \"deny\", \"write_file\": \"deny\"}",
+      description: "Per-tool rules. Keys are tool names, or mcp:<server> for all of an MCP server's tools.",
+    },
+    approvalWebhook: {
+      type: "string",
+      default: "\"\"",
+      description: "URL asked before each call to a tool with the webhook policy. Required if any tool uses webhook.",
+    },
+    workspaceRoot: {
+      type: "string",
+      default: "./workspace",
+      description: "The directory file and shell tools work in, relative to where the agent runs.",
+    },
+  }}
+/>
+
+The builder lists every built-in tool, your HTTP tools and sub-agents in a table where you pick a policy for each. To add a rule for anything else, such as an MCP tool, type its name or `mcp:<server>` and click **Add rule**.
+
+## How the running agent behaves
+
+Before every tool call, the agent finds the policy:
+
+1. A rule for the tool's exact name, if there is one.
+2. Otherwise, for MCP tools, a rule for `mcp:<server>`.
+3. Otherwise, `defaultPolicy`.
+
+Then:
+
+- **allow**: the tool runs.
+- **deny**: the tool doesn't run. The model gets `permission denied for <tool>: denied by policy`.
+- **webhook**: the agent asks your approval webhook and runs the tool only if it says yes.
+
+This applies to every tool, including `load_skill`, the memory tools, `agent_<name>` sub-agents and tools called by sub-agents.
+
+### The approval webhook
+
+The agent sends a `POST` with JSON:
+
+```json
+{
+  "tool": "write_file",
+  "arguments": { "path": "notes.md", "content": "..." },
+  "sessionId": "chat-42",
+  "traceId": "tr_3f9c..."
+}
+```
+
+Your endpoint replies:
+
+```json
+{ "allow": true }
+```
+
+or
+
+```json
+{ "allow": false, "reason": "Writes need a ticket number" }
+```
+
+The `reason` is passed to the model. Approvals **fail closed**: if the webhook can't be reached, takes longer than 15 seconds, returns a status of 400 or above, or returns something that isn't this JSON, the call is denied.
+
+### The workspace
+
+`read_file`, `list_dir`, `write_file` and `shell` work inside `workspaceRoot`. Paths are relative to it, and any path that resolves outside it, including through a symbolic link, is refused. The directory is created if it doesn't exist. Writing also needs `tools.files.readOnly` off; see [Tools](/build/tools).
+
+## Example
+
+A locked-down agent that only runs what you list, and asks before writing:
+
+```json
+{
+  "permissions": {
+    "defaultPolicy": "deny",
+    "toolPolicies": {
+      "current_time": "allow",
+      "read_file": "allow",
+      "list_dir": "allow",
+      "write_file": "webhook",
+      "mcp:github": "allow"
+    },
+    "approvalWebhook": "https://example.com/approve",
+    "workspaceRoot": "./workspace"
+  }
+}
+```
+
+## Gotchas
+
+- **With `deny` as the default, allow the tools you added on purpose**, including `load_skill`, `memory_*` and `agent_<name>`. Otherwise the model sees them but every call is denied.
+- **A denied tool is still offered to the model.** Permissions decide whether a call runs, not whether the model knows about the tool. To hide a tool, turn it off in [Tools](/build/tools).
+- **Leaving `toolPolicies` out of a spec means no rules.** The `shell` and `write_file` denies are what the builder starts new harnesses with; a spec you write by hand without `toolPolicies` has none.
+- **The workspace is a directory, not a container.** `shell` runs real programs on the machine with the agent's own rights. Keep the command allowlist short, and run the agent as a user with limited access.
+- **Test instances use a temporary workspace** that's thrown away when they stop. See [Testing](/testing).

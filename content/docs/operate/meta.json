@@ -1,0 +1,4 @@
+{
+  "title": "Operate",
+  "pages": ["metrics", "alerts", "audit-log"]
+}

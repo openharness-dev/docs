@@ -1,0 +1,20 @@
+{
+  "title": "Build a harness",
+  "pages": [
+    "index",
+    "identity-and-api",
+    "model",
+    "system-prompt",
+    "tools",
+    "skills",
+    "memory",
+    "sessions",
+    "context",
+    "agent-loop",
+    "sub-agents",
+    "permissions",
+    "guardrails",
+    "hooks",
+    "observability"
+  ]
+}

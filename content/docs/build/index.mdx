@@ -1,0 +1,120 @@
+---
+title: Overview
+description: How the builder works, what the spec looks like, and how a draft becomes a saved version.
+---
+
+You build an agent in the **builder**, a step-by-step editor in the app at [app.openharness.tech](https://app.openharness.tech). Each step sets one part of the harness. Everything you set is written into one document, the **spec**, which is what gets tested, versioned, built and deployed. For the bigger picture, read [The harness](/concepts/harness).
+
+## The spec
+
+The spec is a JSON document. Each top-level key is one part of the harness:
+
+```json
+{
+  "version": "1",
+  "name": "my-agent",
+  "description": "A custom agent built with OpenHarness",
+  "server": { "...": "Identity & API" },
+  "model": { "...": "Model" },
+  "prompt": { "...": "System prompt" },
+  "tools": { "...": "Tools" },
+  "skills": { "...": "Skills" },
+  "memory": { "...": "Memory" },
+  "sessions": { "...": "Sessions" },
+  "context": { "...": "Context management" },
+  "loop": { "...": "Agent loop" },
+  "subagents": [],
+  "permissions": { "...": "Permissions & sandbox" },
+  "guardrails": { "...": "Guardrails" },
+  "hooks": [],
+  "observability": { "...": "Observability" }
+}
+```
+
+`version` is the spec schema version and is always `"1"`. A spec doesn't have to list every field: anything you leave out takes its default. The pages in this section give each field's default.
+
+To see the spec while you edit, click **Spec JSON** in the editor's toolbar. It shows the live draft, read-only. You can also download the draft spec from the harness page.
+
+## The builder's steps
+
+The editor walks through the parts in this order. You can jump to any step from the list on the left.
+
+| Step | Spec key | Page |
+|---|---|---|
+| 1. Identity & API | `name`, `description`, `server` | [Identity and API](/build/identity-and-api) |
+| 2. Model adapter | `model` | [Model](/build/model) |
+| 3. System prompt | `prompt` | [System prompt](/build/system-prompt) |
+| 4. Tools | `tools` | [Tools](/build/tools) |
+| 5. Skills | `skills` | [Skills](/build/skills) |
+| 6. Memory | `memory` | [Memory](/build/memory) |
+| 7. Sessions | `sessions` | [Sessions](/build/sessions) |
+| 8. Context management | `context` | [Context](/build/context) |
+| 9. Agent loop | `loop` | [Agent loop](/build/agent-loop) |
+| 10. Sub-agents | `subagents` | [Sub-agents](/build/sub-agents) |
+| 11. Permissions & sandbox | `permissions` | [Permissions](/build/permissions) |
+| 12. Guardrails | `guardrails` | [Guardrails](/build/guardrails) |
+| 13. Hooks | `hooks` | [Hooks](/build/hooks) |
+| 14. Observability | `observability` | [Observability](/build/observability) |
+
+After the 14 components come two **Ship** steps:
+
+- **Test** starts a live copy of your current draft and lets you chat with it. See [Testing](/testing).
+- **Build & download** compiles the spec into a single binary. See [Download a binary](/ship/download).
+
+The last step links to **Deploy to your cloud**, which runs a saved version in your own cloud account. See [Deploy](/ship/deploy).
+
+## Checking the spec as you type
+
+Shortly after each edit, the builder checks the spec with the same rules that gate saving a version. The status under the step list says **Spec is valid** or how many problems there are. A step with problems shows a warning icon and lists them, for example:
+
+```text
+server.apiKeyEnv: required when authMode is bearer
+tools.httpTools[0].url: required
+```
+
+The path at the start of each message is the field in the spec.
+
+## Drafts and versions
+
+Every harness has one **draft**, and any number of **versions**.
+
+<Steps>
+<Step>
+
+**The draft autosaves.** About a second after you stop typing, the editor saves the draft. The badge next to the breadcrumbs shows **Saved**, **Unsaved changes**, **Saving…** or **Not saved**. If you leave the page with unsaved changes, the editor saves first or asks you.
+
+</Step>
+<Step>
+
+**Conflicts are caught.** If a teammate saves a newer draft while you're editing, autosave pauses. You can **Load their draft** (your unsaved edits are dropped) or **Overwrite with mine** (theirs are lost unless they saved a version).
+
+</Step>
+<Step>
+
+**A version freezes the draft.** On the harness page, enter a short message (up to 500 characters) and click **Save as a version**. The draft must have no problems. Versions are numbered, never change, and are what you build and deploy.
+
+</Step>
+</Steps>
+
+Read more in [Versions and environments](/concepts/versions-and-environments).
+
+<Callout type="info">
+  If your role can view a harness but not change it, the editor opens read-only.
+</Callout>
+
+## Presets
+
+When you create a harness, **Start from** picks the first draft. You can change everything afterwards.
+
+| Preset | What you get |
+|---|---|
+| **Defaults** | The defaults on every page of this section. One model, the `current_time` and `calculator` tools, a ReAct loop, a sliding context window, stateless sessions. |
+| **Minimal** | A bare loop: one model, no tools, a single model call per request, no context management. A thin proxy with a better prompt. |
+| **Research assistant** | Plans first, fetches sources from the web, and checks its own answer. Adds `http_fetch` and `todo`, uses the plan-then-execute loop with self-check, summarizes old context, and has a `summarizer` sub-agent. |
+| **Coding agent** | Reads and edits files in a workspace and runs allow-listed commands (`ls`, `cat`, `grep`, `find`, `go`, `git`, `npm`, `python3`, `pytest`). The workspace is writable, `shell` and `write_file` are allowed, the loop allows 30 steps and 120 tool calls, and it keeps server-side sessions and persistent memory. |
+| **Support agent** | Customer support with a `refund_policy` skill, persistent memory per user, server-side sessions and PII redaction. |
+
+<Callout type="warn">
+  Every preset starts with DeepSeek's `deepseek-chat` model, reading its key from `DEEPSEEK_API_KEY`. Change the model in the
+  [Model](/build/model) step if you use another provider.
+</Callout>

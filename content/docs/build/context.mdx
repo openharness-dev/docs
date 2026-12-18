@@ -1,0 +1,106 @@
+---
+title: Context
+description: Keep long conversations and tool-heavy turns inside the model's context window by pruning and compacting.
+---
+
+Every model has a limit on how much text it can read at once. Long conversations and large tool results fill that window fast, and once it's full, requests fail or the model loses track. Context management keeps the agent inside a budget you set, by shrinking old tool output and dropping or summarizing old messages.
+
+Spec key: `context`. The builder calls this step **Context management**.
+
+## Settings
+
+### Window and compaction
+
+<TypeTable
+  type={{
+    maxContextTokens: {
+      type: "integer",
+      default: "64000",
+      description: "Your token budget, usually a bit below the model's real limit. 0 turns compaction off.",
+    },
+    strategy: {
+      type: '"none" | "sliding_window" | "summarize"',
+      default: "sliding_window",
+      description: "What to do when the budget fills up. See below.",
+    },
+    triggerRatio: {
+      type: "number",
+      default: "0.8",
+      description: "Compact when the estimated size passes this fraction of maxContextTokens. Greater than 0, at most 1.",
+    },
+    keepRecentMessages: {
+      type: "integer",
+      default: "12",
+      description: "Most recent messages always kept word for word. At least 2 are kept.",
+    },
+    summaryPrompt: {
+      type: "string",
+      default: "Summarize the conversation so far for your own future reference. ...",
+      description: "Instructions for writing the summary. summarize strategy only.",
+    },
+  }}
+/>
+
+| `strategy` | Effect |
+|---|---|
+| `none` | Send everything. Requests fail once the model's limit is exceeded. |
+| `sliding_window` | Drop the oldest messages. Keep the system prompt and the most recent messages, and add a note saying how many were removed. Cheap and predictable. |
+| `summarize` | Replace the oldest messages with a summary written by the model. Keeps long-range facts at the cost of an extra model call. |
+
+### Tool-result pruning
+
+<TypeTable
+  type={{
+    pruneToolResults: {
+      type: "boolean",
+      default: "true",
+      description: "Shrink old tool results.",
+    },
+    pruneKeepLast: {
+      type: "integer",
+      default: "6",
+      description: "The most recent tool results kept intact.",
+    },
+    pruneMaxChars: {
+      type: "integer",
+      default: "2000",
+      description: "Older tool results longer than this are cut to this many characters, keeping the start and the end.",
+    },
+  }}
+/>
+
+## How the running agent behaves
+
+Before **every** model call in the [agent loop](/build/agent-loop), the agent:
+
+1. **Prunes tool results.** Every tool result except the last `pruneKeepLast` that's longer than `pruneMaxChars` is cut down.
+2. **Estimates the size** of the messages, at roughly four characters per token.
+3. **Compacts if needed.** If the estimate passes `triggerRatio` × `maxContextTokens`, it keeps the system prompt and the last `keepRecentMessages` messages, and replaces everything in between:
+   - with `sliding_window`, by a note: `[N earlier messages were removed to fit the context window.]`
+   - with `summarize`, by `Summary of the earlier conversation:` and a summary the model writes using `summaryPrompt`. If that call fails, it falls back to the sliding-window note.
+
+The cut never starts on a tool result, so a tool call and its result stay together. With [agent activity](/build/identity-and-api) streaming on, the client sees a line like `Compacted context (summarize): 40 → 14 messages`.
+
+## Example
+
+```json
+{
+  "context": {
+    "maxContextTokens": 64000,
+    "strategy": "summarize",
+    "triggerRatio": 0.8,
+    "keepRecentMessages": 12,
+    "summaryPrompt": "Summarize the conversation so far for your own future reference. Keep facts, decisions, open tasks, file paths and tool results that still matter. Be concise.",
+    "pruneToolResults": true,
+    "pruneKeepLast": 6,
+    "pruneMaxChars": 2000
+  }
+}
+```
+
+## Gotchas
+
+- **The token count is an estimate.** It's based on characters, not the model's tokenizer. Leave headroom: set `maxContextTokens` below the model's real limit.
+- **Compaction only changes what's sent.** It doesn't rewrite stored [session](/build/sessions) logs. In server mode, `maxMessages` decides how much history is loaded first.
+- **`summarize` costs a model call** each time it runs, and that call's tokens count toward the request's usage.
+- **Pruning applies even with `strategy: none`.** Turn off `pruneToolResults` if you need full tool output to stay in context.

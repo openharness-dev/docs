@@ -1,0 +1,73 @@
+---
+title: Skills
+description: Package reusable playbooks the agent loads only when a task calls for them.
+---
+
+A skill is a named playbook: a description of when to use it and instructions for how. Skills let you give the agent detailed procedures (a refund policy, a release checklist) without putting all of them in every prompt.
+
+Spec key: `skills`.
+
+## Settings
+
+<TypeTable
+  type={{
+    mode: {
+      type: '"progressive" | "eager"',
+      default: "progressive",
+      description: "How skills reach the model. See below.",
+    },
+    items: {
+      type: "array of { name, description, instructions }",
+      default: "[]",
+      description: "The skills.",
+    },
+  }}
+/>
+
+Each skill:
+
+<TypeTable
+  type={{
+    name: {
+      type: "string",
+      description: "1 to 64 letters, digits, - or _.",
+    },
+    description: {
+      type: "string",
+      description: "When the agent should use this skill. The model reads it to decide.",
+    },
+    instructions: {
+      type: "string",
+      description: "How to do it: steps, rules, examples. Markdown is fine.",
+    },
+  }}
+/>
+
+## How the running agent behaves
+
+**Progressive** (progressive disclosure). Only each skill's name and description go into the system prompt, under `## Skills`, with a line telling the model to load a skill before doing a task it covers. The agent gets a `load_skill` tool. When the model calls it with a skill's name, the full instructions come back as the tool result. This scales to many skills: you pay for the instructions only when they're used.
+
+**Eager.** Every skill's description and full instructions go into the system prompt, each under `## Skill: <name>`. There's no `load_skill` tool. Simple, but every skill costs tokens on every request.
+
+## Example
+
+```json
+{
+  "skills": {
+    "mode": "progressive",
+    "items": [
+      {
+        "name": "refund_policy",
+        "description": "How to handle refund and return questions.",
+        "instructions": "1. Ask for the order number.\n2. Refunds are allowed within 30 days of delivery.\n3. Never promise a refund outside policy; offer escalation instead."
+      }
+    ]
+  }
+}
+```
+
+## Gotchas
+
+- **Write the description for the model.** In progressive mode it's all the model sees until it loads the skill. "How to handle refund and return questions" works better than "Refunds".
+- **`load_skill` is a tool like any other.** It needs the agent loop to call tools, so progressive skills don't load in the [single-shot](/build/agent-loop) loop; use eager mode there. And if your [default permission](/build/permissions) is `deny`, allow `load_skill`.
+- **Sub-agents don't see the skill index.** Their prompt is their own; see [Sub-agents](/build/sub-agents).

@@ -1,0 +1,35 @@
+---
+title: The harness
+description: What a harness is, what's in a spec, and what OpenHarness turns it into.
+---
+
+A **harness** is everything around a language model that turns it into an agent. The model only predicts text; the harness decides what it sees, what it can do and what happens with the result.
+
+## The 14 parts
+
+| Part | What it decides |
+|---|---|
+| [Identity and API](/build/identity-and-api) | The agent's name and the OpenAI-compatible endpoint it serves |
+| [Model](/build/model) | The provider, model, sampling settings and a fallback chain for outages |
+| [System prompt](/build/system-prompt) | The instructions the model sees on every request |
+| [Tools](/build/tools) | Built-in tools, your own HTTP tools, and MCP servers |
+| [Skills](/build/skills) | Reusable instructions the agent loads only when it needs them |
+| [Memory](/build/memory) | Fixed notes, plus a store the agent writes to and recalls from |
+| [Sessions](/build/sessions) | Stateless like OpenAI's API, or server-side conversation history |
+| [Context](/build/context) | Compaction and pruning when the context window fills up |
+| [Agent loop](/build/agent-loop) | ReAct, plan-then-execute or one shot, with optional self-checking |
+| [Sub-agents](/build/sub-agents) | Specialists with their own prompt and tools, for delegation |
+| [Permissions](/build/permissions) | Which tools may run, in which workspace, with approvals |
+| [Guardrails](/build/guardrails) | Block, redact or log what goes in and what comes out |
+| [Hooks](/build/hooks) | Webhooks, logs or injected context at each step of a request |
+| [Observability](/build/observability) | Structured logs, traces and token usage per request |
+
+## The spec
+
+The builder writes all of this into one document, the **spec**. It's the single source of truth for the agent: the builder edits it, versions store it, and builds compile it in. You can download the draft spec from the harness page.
+
+## The agent you ship
+
+OpenHarness compiles a spec into **one program**: a small static binary with the spec built in, no Python, Node or containers required. It serves an [OpenAI-compatible API](/reference/agent-api), so existing OpenAI clients work by changing only the base URL.
+
+The same program runs as a [download](/ship/download) on your machine, and inside a [deployment](/concepts/deployments) in your AWS account.

@@ -1,0 +1,113 @@
+---
+title: Guardrails
+description: Block, redact or flag what users send and what the agent answers, and mask personal data.
+---
+
+Guardrails are filters around the conversation. Input rules run before the model sees the user's message; output rules run before the client sees the answer. Each rule can block, redact or just log. You can also mask common personal data and cap the size of a message.
+
+Spec key: `guardrails`.
+
+## Settings
+
+<TypeTable
+  type={{
+    inputRules: {
+      type: "array of rules",
+      default: "[]",
+      description: "Checked against the latest user message before the model sees it.",
+    },
+    outputRules: {
+      type: "array of rules",
+      default: "[]",
+      description: "Checked against the final answer before the client sees it.",
+    },
+    redactPII: {
+      type: "boolean",
+      default: "false",
+      description: "Mask personal data in the input and the answer. See below.",
+    },
+    maxInputChars: {
+      type: "integer",
+      default: "100000",
+      description: "Block a user message longer than this. 0 means no limit.",
+    },
+    blockedMessage: {
+      type: "string",
+      default: "Sorry, I can't help with that request.",
+      description: "The reply sent when something is blocked.",
+    },
+  }}
+/>
+
+Each rule:
+
+<TypeTable
+  type={{
+    name: {
+      type: "string",
+      description: "A label, shown in logs and traces.",
+    },
+    type: {
+      type: '"keyword" | "regex"',
+      description: "keyword: a case-insensitive substring. regex: a regular expression in RE2 syntax (Go's), checked when you save.",
+    },
+    pattern: {
+      type: "string",
+      description: "The text or expression to match.",
+    },
+    action: {
+      type: '"block" | "redact" | "warn"',
+      description: "block: reply with blockedMessage. redact: replace each match with [REDACTED]. warn: note the match and carry on.",
+    },
+  }}
+/>
+
+## How the running agent behaves
+
+**Input**, on the latest user message:
+
+1. If it's longer than `maxInputChars`, the request is blocked.
+2. Each input rule runs in order. The first `block` match stops the request: the reply is `blockedMessage` and `finish_reason` is `content_filter`. The model is never called. `redact` matches are replaced; `warn` matches are recorded in the trace.
+3. With `redactPII` on, personal data is masked.
+
+The model, and the [session log](/build/sessions), see the redacted text.
+
+**Output**, on the final answer: output rules run the same way, then PII masking. A `block` replaces the whole answer with `blockedMessage`.
+
+### What `redactPII` masks
+
+Each match is replaced with `[REDACTED]`:
+
+- email addresses
+- card numbers, 13 to 16 digits, that pass the Luhn checksum
+- US Social Security numbers (`123-45-6789`)
+- phone numbers written with a leading `+` or with separators, such as `+44 20 7946 0958` or `(555) 123-4567`
+
+Plain long numbers, like order ids, and the digits after a decimal point are left alone.
+
+## Example
+
+```json
+{
+  "guardrails": {
+    "inputRules": [
+      { "name": "no-secrets", "type": "regex", "pattern": "(?i)sk-[a-z0-9]{20,}", "action": "redact" },
+      { "name": "internal", "type": "keyword", "pattern": "internal only", "action": "block" }
+    ],
+    "outputRules": [
+      { "name": "no-promises", "type": "keyword", "pattern": "guaranteed refund", "action": "block" }
+    ],
+    "redactPII": true,
+    "maxInputChars": 100000,
+    "blockedMessage": "Sorry, I can't help with that request."
+  }
+}
+```
+
+## Gotchas
+
+- **Output rules and PII masking turn off token streaming.** The answer has to be complete before it can be checked, so clients get it in one piece at the end.
+- **Only the latest user message is checked.** Earlier messages in a transcript the client re-sends aren't checked again.
+- **Tool calls and results aren't filtered.** Guardrails see the user's message and the final answer. With [agent activity](/build/identity-and-api) streaming on, tool arguments and results reach the client unfiltered. Use [hooks](/build/hooks) or [permissions](/build/permissions) to control tools.
+- **`warn` on output rules has no visible effect.** Warnings are recorded for input rules only.
+- **Regexes are case-sensitive** unless you start them with `(?i)`. Keywords are always case-insensitive.

@@ -1,0 +1,7 @@
+{
+  "title": "Agent API & configuration",
+  "pages": [
+    "agent-api",
+    "runtime-configuration"
+  ]
+}

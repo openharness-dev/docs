@@ -1,0 +1,80 @@
+---
+title: Testing
+description: Chat with a live copy of your draft in the browser, see what the agent does, and know the limits.
+---
+
+Before you save a version or build anything, you can try your agent in the builder's **Test** step. It starts a **test instance**: a temporary, running copy of your current draft. You chat with it in a playground and see every plan, tool call and result as it happens.
+
+For the short version, see [Test instances](/concepts/test-instances).
+
+## Start a test instance
+
+<Steps>
+<Step>
+
+**Open the Test step.** In the editor, click **Test** under **Ship** in the step list.
+
+</Step>
+<Step>
+
+**Paste your model API key.** Enter the key for your model provider in **Your model API key for this test**. It's used for the main model and any fallbacks. Leave it empty for endpoints that don't need a key.
+
+</Step>
+<Step>
+
+**Click Start test instance.** A fresh instance starts in a few seconds. If the draft has problems, you get the list instead, each with a link to the step where you fix it.
+
+</Step>
+<Step>
+
+**Chat.** Type a message and press Enter (Shift+Enter for a new line). Click **Stop** to cancel a reply.
+
+</Step>
+</Steps>
+
+<Callout type="info">
+  Your key is held in memory for this test only. It isn't saved with the harness, isn't built into anything, and is gone when the test
+  instance stops. It stays in your browser tab's memory too, so you don't need to paste it again while the tab is open.
+</Callout>
+
+The test runs the draft as it was when you clicked Start, saved or not. If you change the spec afterwards, the status line says **Spec changed since start: restart to apply**. Click **Restart test instance** to pick up your changes.
+
+## What you see
+
+Each reply in the playground shows:
+
+- **Agent activity**, in a collapsible panel above the answer: the plan (for plan-then-execute), each tool call with its arguments (`▸ tool {...}`), its result (`✓ ...`) or error (`✗ ...`), self-check verdicts, context compaction and sub-agent activity, indented. Test instances always stream activity, whatever you set in [Identity and API](/build/identity-and-api).
+- **The answer**, streamed as it's written. With self-check or output guardrails on, it arrives in one piece at the end.
+- **The trace id** of the request, if `traceHeader` is on in [Observability](/build/observability).
+
+The header shows the model id and session. With [server-side sessions](/build/sessions), the playground sends only your newest message, like a real client would; in stateless mode it sends the whole conversation. **Reset conversation** clears the chat and starts a new session.
+
+## How a test instance differs from your agent
+
+A test instance runs on a shared service, not on your machine, so a few things are adjusted for safety. They all work normally in the binary you [download](/ship/download) or [deploy](/ship/deploy). After the instance starts, the builder lists any adjustment it made to your spec.
+
+- **No `shell` tool.** It's removed from the test.
+- **No stdio MCP servers.** They'd start a process; they're skipped. HTTP MCP servers work.
+- **No private networks.** Tools, hooks, webhooks and model calls can only reach public internet addresses. `localhost`, private ranges and link-local addresses are refused, so a local model such as Ollama won't work in a test.
+- **No environment variables.** Your pasted key replaces every `apiKeyEnv`. `${NAME}` references in tool and MCP headers are empty.
+- **No authentication on the test endpoint.** `server.authMode` is set to `none`; only you can reach your instance.
+- **Temporary storage.** The workspace, memory store, session logs and trace file live in a temporary folder that's deleted with the instance.
+
+## Limits
+
+Limits are per user:
+
+| Limit | Value |
+|---|---|
+| Running test instances | 2. Starting a third closes the one you used longest ago. |
+| Starts | 30 an hour |
+| Messages | 120 an hour |
+| Idle timeout | An instance stops 30 minutes after your last message. |
+| Lifetime | An instance stops an hour after it started, however busy. |
+
+When you hit an hourly limit, you get a message like `Too many messages. Try again in 42s.` When an instance has stopped, the next message says it's expired; click **Start test instance** to get a new one. Starting takes at most two minutes; if it takes longer, the builder stops waiting and asks you to try again.
+
+## Next
+
+- Happy with it? [Save a version](/build#drafts-and-versions), then [download](/ship/download) or [deploy](/ship/deploy) it.
+- Something off? The [Agent loop](/build/agent-loop) page explains each step you see in the activity panel.

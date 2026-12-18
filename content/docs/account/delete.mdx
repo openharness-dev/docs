@@ -1,0 +1,67 @@
+---
+title: Delete your account or an organization
+description: What deleting removes, what stops it, and what's kept. Also your privacy and cookie settings.
+---
+
+Both deletions are permanent. They can't be undone.
+
+## Delete your account
+
+Open **Account settings** and go to **Delete account**. The section lists what will happen before you start:
+
+- **Deleted with it:** organizations where you're the only member, with everything in them.
+- **You leave:** organizations that have other members. What you created there stays with the organization.
+
+To delete:
+
+<Steps>
+  <Step>
+    Type your email address to confirm.
+  </Step>
+  <Step>
+    Prove it's you. If your account has a password, enter it. If you sign in only with Google or GitHub, this works within an hour of signing in: sign out and sign in again first if it's been longer.
+  </Step>
+  <Step>
+    Select **Delete account** and confirm.
+  </Step>
+</Steps>
+
+Your account, sign-in methods, passkeys and sessions are removed.
+
+### What stops it
+
+The page lists anything in the way. You can't delete your account while:
+
+- **You're the only owner of an organization that has other members.** Make another member an owner first (**Organization → Members**). See [Organizations and roles](/account/organizations-and-roles).
+- **An organization only you belong to still has deployments.** Remove them first (**Deployments → Actions → Remove**). Paused deployments count too: they still exist in your AWS account. See [Manage deployments](/ship/manage).
+
+### What's kept
+
+- **The audit log** of each organization keeps its record of changes for a year, as the [privacy policy](https://openharness.tech/privacy) says. Entries you made show **Deleted user** as who made them.
+- **Your AWS account isn't touched.** The role you created for OpenHarness with CloudFormation stays. Delete its CloudFormation stack in your AWS console if you no longer need it. See [Connect AWS](/ship/connect-aws).
+
+## Delete an organization
+
+Only **owners** can delete an organization. Open **Organization** and scroll to **Delete** followed by your organization's name.
+
+Deleting removes the organization with its harnesses, versions, builds, cloud account connections, deployment records, alert settings and API keys, and removes every member.
+
+<Steps>
+  <Step>
+    Remove every deployment first. Deleting is refused while any deployment hasn't been removed, because it runs in your cloud account and nobody could manage it afterwards. Paused deployments count.
+  </Step>
+  <Step>
+    Select **Delete organization**.
+  </Step>
+  <Step>
+    Type the organization's name to confirm.
+  </Step>
+</Steps>
+
+The organization's audit log is kept for a year, then deleted. Your AWS account's OpenHarness role isn't touched, as above.
+
+## Privacy and cookies
+
+**Account settings → Privacy** links to the [privacy policy](https://openharness.tech/privacy).
+
+OpenHarness uses Google Analytics cookies **only with your consent**. When you first visit, a banner asks; nothing from Google loads until you agree. To change your answer, use **Cookie settings** in the Privacy section: the banner asks again. Your choice applies to both openharness.tech and the app.

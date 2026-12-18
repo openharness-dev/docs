@@ -1,0 +1,134 @@
+---
+title: Agent loop
+description: Choose how the agent reasons and acts, set its limits, and turn on self-checking.
+---
+
+The agent loop is the engine of the harness. It calls the model, runs the tools the model asks for, feeds the results back, and repeats until the model gives an answer. This step picks the loop's strategy, how many steps and tool calls it may take, what happens on errors, and whether the agent reviews its own answer before replying.
+
+Spec key: `loop`.
+
+## Strategies
+
+| `strategy` | What happens |
+|---|---|
+| `react` | ReAct: call the model, run any tools it asks for, show it the results, repeat until it answers without calling a tool. The default for tool-using agents. |
+| `plan_execute` | One extra model call first writes a short numbered plan, with no tools. The plan is added to the conversation, then the ReAct loop follows it. |
+| `single_shot` | One model call, with none of the harness's tools. The lowest latency: a smarter prompt in front of the model. |
+
+## Settings
+
+<TypeTable
+  type={{
+    strategy: {
+      type: '"react" | "plan_execute" | "single_shot"',
+      default: "react",
+      description: "The loop driver.",
+    },
+    planningPrompt: {
+      type: "string",
+      default: "Before acting, write a short numbered plan for how you will answer the request. Do not call tools yet.",
+      description: "The instruction for the planning call. plan_execute only.",
+    },
+    maxSteps: {
+      type: "integer",
+      default: "12",
+      description: "Model calls per request. At least 1. Always 1 for single_shot.",
+    },
+    maxToolCalls: {
+      type: "integer",
+      default: "40",
+      description: "Tool calls per request, across all steps. 0 means no limit.",
+    },
+    timeBudgetSec: {
+      type: "integer",
+      default: "240",
+      description: "Wall-clock budget for the loop, in seconds. 0 means no budget.",
+    },
+    onToolError: {
+      type: '"continue" | "stop"',
+      default: "continue",
+      description: "continue: show the error to the model and carry on. stop: end the turn.",
+    },
+    onMaxSteps: {
+      type: '"summarize" | "error"',
+      default: "summarize",
+      description: "When the step limit or time budget runs out. summarize: ask for a final answer. error: fail the request.",
+    },
+  }}
+/>
+
+### Self-check
+
+<TypeTable
+  type={{
+    "selfCheck.enabled": {
+      type: "boolean",
+      default: "false",
+      description: "Review the draft answer before replying.",
+    },
+    "selfCheck.maxRevisions": {
+      type: "integer",
+      default: "1",
+      description: "How many review rounds at most. 0 still runs one round.",
+    },
+    "selfCheck.prompt": {
+      type: "string",
+      default: "Review your draft answer against the user's request. If it is complete and correct reply with exactly APPROVED. ...",
+      description: "The review instruction. The model replies APPROVED to keep the draft, or with the corrected answer.",
+    },
+  }}
+/>
+
+## What happens in one request
+
+1. `turn_start` [hooks](/build/hooks) run.
+2. Input [guardrails](/build/guardrails) check the latest user message.
+3. With `plan_execute`, the planning call writes a plan.
+4. **The loop**, up to `maxSteps` times:
+   - [Context management](/build/context) prunes and compacts the messages.
+   - `pre_step` hooks run.
+   - The model is called with the tools.
+   - If it answers without tool calls, the loop ends.
+   - Otherwise each tool call goes through [permissions](/build/permissions), `pre_tool` hooks, the tool itself and `post_tool` hooks, in parallel if [tools](/build/tools) allow.
+5. With self-check on, the model reviews the draft and may revise it.
+6. Output guardrails check the answer.
+7. `turn_end` hooks run, and the answer is returned.
+
+The builder's **Lifecycle of one request** diagram shows this with your current numbers and which hook points you've used.
+
+### Limits
+
+- **Tool-call budget.** Once a request passes `maxToolCalls`, further tool calls aren't run; the model gets an error telling it to answer with what it has.
+- **Step limit and time budget.** The time budget is checked before each step. When either runs out:
+  - with `summarize`, the agent asks the model, without tools, for its best final answer, mentioning anything unfinished;
+  - with `error`, the request fails with `agent did not finish within N steps`.
+- **Tool errors.** With `stop`, the first failed tool ends the turn, and the answer is `I stopped because a tool failed: ...`.
+
+## Example
+
+```json
+{
+  "loop": {
+    "strategy": "plan_execute",
+    "maxSteps": 12,
+    "maxToolCalls": 40,
+    "timeBudgetSec": 240,
+    "onToolError": "continue",
+    "onMaxSteps": "summarize",
+    "planningPrompt": "Before acting, write a short numbered plan for how you will answer the request. Do not call tools yet.",
+    "selfCheck": {
+      "enabled": true,
+      "maxRevisions": 1,
+      "prompt": "Review your draft answer against the user's request. If it is complete and correct reply with exactly APPROVED. Otherwise reply with the corrected final answer only."
+    }
+  }
+}
+```
+
+## Gotchas
+
+- **Self-check turns off token streaming.** The answer can't be sent until it's approved, so clients get it in one piece at the end. Output guardrails do the same.
+- **Every extra call costs tokens.** Planning, self-check and the final summarize call all count toward the request's usage.
+- **`single_shot` still passes client tools through.** It drops the harness's own tools, but tools the client sends are still offered if `clientToolsPolicy` is `passthrough`.
+- **The request timeout is separate.** `server.requestTimeoutSec` in [Identity and API](/build/identity-and-api) is a hard cut-off for the whole request; keep `timeBudgetSec` below it so the agent can still write a final answer.
+- **Self-check is skipped** when the answer is empty or the turn ends by handing tool calls back to the client.

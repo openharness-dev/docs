@@ -1,0 +1,41 @@
+---
+title: Introduction
+description: OpenHarness lets you build an AI agent piece by piece, test it live, and ship it as one binary or a deployment in your own cloud.
+---
+
+An AI agent is more than a model. Around the model sits a **harness**: the prompt it sees, the tools it can call, what it remembers, the loop that decides what to do next, what it's allowed to do, and the checks on what goes in and out. Most frameworks hard-code those choices. OpenHarness makes every one of them a setting you control.
+
+## What you can do
+
+<Cards>
+  <Card title="Build" href="/build">
+    Shape all 14 parts of the harness in a step-by-step builder, starting from a preset or a blank spec.
+  </Card>
+  <Card title="Test" href="/testing">
+    Chat with your agent in the browser, with its tool calls and traces, before you ship anything.
+  </Card>
+  <Card title="Ship" href="/ship/download">
+    Download one binary for macOS, Linux or Windows, or deploy to your own AWS account with an HTTPS endpoint and API keys.
+  </Card>
+  <Card title="Operate" href="/operate/metrics">
+    Watch requests, latency and uptime, get email alerts, and roll out new versions without downtime.
+  </Card>
+</Cards>
+
+## How it fits together
+
+1. **You build a harness** in the app at [app.openharness.tech](https://app.openharness.tech). The builder writes a **spec**: a single document that describes the whole agent.
+2. **You save versions.** Each saved version is fixed and can be compared, restored, built and deployed.
+3. **The agent is one program.** OpenHarness compiles the spec into a small binary with an [OpenAI-compatible API](/reference/agent-api), so any OpenAI SDK, LangChain app or IDE plugin can talk to it unchanged.
+4. **It runs where you choose:** on your laptop or server as a download, or in your own AWS account as a managed deployment. Either way it calls your model provider directly; your conversations never pass through OpenHarness.
+
+<Callout type="info">
+  Your cloud and model costs are paid directly to your providers. OpenHarness charges for the hosted control plane only; see
+  [Plans and billing](/account/plans-and-billing).
+</Callout>
+
+## Where to start
+
+- New here? Follow the [Quickstart](/quickstart): from sign-up to a running agent in about ten minutes.
+- Want the mental model first? Read [Concepts](/concepts/harness).
+- Looking for a setting? Each part of the harness has its own page under [Build a harness](/build).

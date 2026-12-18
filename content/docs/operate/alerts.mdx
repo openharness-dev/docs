@@ -1,0 +1,79 @@
+---
+title: Alerts
+description: Email alerts when a deployment goes down, isn't ready, returns many errors or fails to deploy.
+---
+
+OpenHarness emails the people on your organization's alert list when something goes wrong with a deployment. Alerts come from the agent's [heartbeats](/operate/metrics#where-the-numbers-come-from) and from deployment status, so there's nothing to install.
+
+## The four alerts
+
+| Alert | Opens when | Clears when |
+|---|---|---|
+| **Down** | An active deployment sends no heartbeat for 15 minutes | A heartbeat arrives |
+| **Not ready** | The agent has reported not ready for more than 15 minutes | The agent reports ready |
+| **High error rate** | In the last 15 minutes there were at least 20 requests and 10% or more of them failed | Errors fall below 5%, or there are fewer than 20 requests in the last 15 minutes |
+| **Deploy failed** | A deploy, update, resume, resize, restart or removal fails | The deployment leaves the failed state, for example after a retry |
+
+Some details:
+
+- **Down** waits 15 minutes, or three heartbeat intervals if that's longer (at most 2 hours). Agents report every 5 minutes, so for most deployments it's 15 minutes.
+- **Down** gives a deployment that just became active (deployed, resumed or replaced) the full wait from that moment.
+- **Not ready** usually means a model key is missing or wrong. See [Model keys](/ship/model-keys).
+- **High error rate** opens at 10% and clears below 5%, so a rate hovering around 10% doesn't send an email every few minutes.
+
+## When emails are sent
+
+Each alert emails **once when it opens** and **once when it clears**, with how long it lasted. You don't get repeats while it stays open.
+
+Two exceptions:
+
+- **Deploy failed** emails only when it opens. Fix the cause and select **Retry** on the deployment.
+- **Paused deployments and deployments being changed** (deploying, updating, pausing, resuming, removing) don't send Down, Not ready or High error rate. If one of these was open, it clears without an email.
+
+An alert email names the harness and environment, says what happened, and links to the deployment. It never contains prompts, keys or request contents.
+
+## Who gets them
+
+Set this under **Organization → Alerts**.
+
+<Steps>
+  <Step>
+    ### Pick the environments
+
+    Choose **Production**, **Staging** and **Dev**. Alerts are sent only for deployments in the environments you check. If none is checked, nobody is emailed.
+  </Step>
+  <Step>
+    ### Pick the people
+
+    Check the members who should be emailed. Only current members can be on the list; you can't add other addresses.
+  </Step>
+  <Step>
+    ### Save
+
+    The page shows when the list was last changed and by whom. Changes are recorded in the [audit log](/operate/audit-log).
+  </Step>
+</Steps>
+
+Until someone saves this page, **owners and admins get production alerts**.
+
+Rules for recipients:
+
+- **Verified emails only.** A member whose email address isn't verified is marked "email not verified, so not emailed".
+- **At most 20 alert emails per person per hour.**
+- **One summary for many alerts.** When someone has 4 or more alerts at once (for example, several deployments in one region go down together), they get one summary email listing them all instead of one email each.
+
+Every member who can see deployments can open **Organization → Alerts**. Only owners and admins can change it. See [Organizations and roles](/account/organizations-and-roles).
+
+## Alerts in the app
+
+- **On the deployment page.** An open Down, Not ready or High error rate alert shows as a panel at the top of the deployment, with what happened and when it started. A failed deployment shows its failure and a **Retry** button.
+- **In Events.** Every alert that opens or clears is added to the deployment's **Events** tab. Filter by **Alerts** to see only these.
+
+## If you get an alert
+
+| Alert | What to check |
+|---|---|
+| Down | Try **Restart** from **Actions**. If it stays down, check the instance in your AWS console. |
+| Not ready | The model keys in the deployment's **Settings** tab, or the agent's logs on the server. |
+| High error rate | The **Metrics** tab, to see when the errors started. |
+| Deploy failed | The message on the deployment page, then **Retry**. See [Manage deployments](/ship/manage). |

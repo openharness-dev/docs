@@ -1,0 +1,4 @@
+{
+  "title": "Ship",
+  "pages": ["download", "connect-aws", "deploy", "manage", "api-keys", "model-keys", "costs"]
+}
