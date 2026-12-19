@@ -150,6 +150,10 @@ Secrets are passed in at run time and never baked into the image. Memory, sessio
 
 On the free plan, an organization can download binaries for **one harness**. You can build that harness as often as you like, for any platform and any version. Building a second harness is refused with a message that names the limit; delete the first harness to free its place, or upgrade to Pro for unlimited downloads. After a downgrade, the first harnesses to get binaries, up to the plan's limit, stay buildable. See [Plans and billing](/account/plans-and-billing).
 
+## License
+
+You may run the binary, and copy and distribute it unmodified as part of your own products and services, under the [Terms of Service](https://openharness.tech/terms). The runtime inside it stays OpenHarness's; your agent's spec is yours. Run the binary with `--license` to print its license and the notices for third-party software it contains; a Docker bundle includes the same text as `LICENSE.txt`.
+
 ## Next steps
 
 - [Agent API](/reference/agent-api): call the binary from curl or an OpenAI SDK.

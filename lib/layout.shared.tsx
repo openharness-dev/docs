@@ -15,6 +15,5 @@ export function baseOptions(): BaseLayoutProps {
       { text: 'Open the app', url: appUrl, external: true },
       { text: 'openharness.tech', url: siteUrl, external: true },
     ],
-    githubUrl: 'https://github.com/openharness-dev/openharness',
   };
 }
