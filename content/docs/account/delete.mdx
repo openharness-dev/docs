@@ -34,6 +34,7 @@ The page lists anything in the way. You can't delete your account while:
 
 - **You're the only owner of an organization that has other members.** Make another member an owner first (**Organization → Members**). See [Organizations and roles](/account/organizations-and-roles).
 - **An organization only you belong to still has deployments.** Remove them first (**Deployments → Actions → Remove**). Paused deployments count too: they still exist in your AWS account. See [Manage deployments](/ship/manage).
+- **An organization only you belong to has a paid subscription.** Cancel it first (**Organization → Billing → Manage billing**). See [Plans and billing](/account/plans-and-billing).
 
 ### What's kept
 
@@ -42,7 +43,7 @@ The page lists anything in the way. You can't delete your account while:
 
 ## Delete an organization
 
-Only **owners** can delete an organization. Open **Organization** and scroll to **Delete** followed by your organization's name.
+Only **owners** can delete an organization. Open **Organization** and scroll to **Delete** followed by your organization's name. Remove its deployments and cancel its subscription first, if it has them.
 
 Deleting removes the organization with its harnesses, versions, builds, cloud account connections, deployment records, alert settings and API keys, and removes every member.
 

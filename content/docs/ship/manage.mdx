@@ -54,6 +54,10 @@ To change the server size, open the **Settings** tab and use **Server size**. Pi
 
 A new server of the chosen size takes over before the current one is removed. You can resize an `active` or `failed` deployment. The sizes are listed in [Deploy to AWS](/ship/deploy#create-a-deployment).
 
+## Over your plan's limit
+
+After your organization moves to a smaller plan, deployments over its limit keep running but are **frozen**: Update, Roll back, Restart and Resize are refused with a message saying why, while Pause, Remove and API keys keep working. The oldest deployments the plan allows stay changeable. Pause or remove others, or upgrade, to change the frozen ones. Resuming a paused deployment, or retrying a failed one, also needs room in the plan. See [Plans and billing](/account/plans-and-billing#downgrading).
+
 ## Remove
 
 **Actions → Remove deployment** stops the agent and deletes everything the deployment created in your AWS account: the server, its disk, the security group, the launch template, the instance role and profile, and both secrets, including your model keys. It also deletes the endpoint's DNS record. To confirm, type the deployment's name.
