@@ -51,7 +51,7 @@ The header shows the model id and session. With [server-side sessions](/build/se
 
 ## How a test instance differs from your agent
 
-A test instance runs on a shared service, not on your machine, so a few things are adjusted for safety. They all work normally in the binary you [download](/ship/download) or [deploy](/ship/deploy). After the instance starts, the builder lists any adjustment it made to your spec.
+A test instance runs on a shared service, not on your machine, so a few things are adjusted for safety. They all work normally in a [deployment](/ship/deploy). After the instance starts, the builder lists any adjustment it made to your spec.
 
 - **No `shell` tool.** It's removed from the test.
 - **No stdio MCP servers.** They'd start a process; they're skipped. HTTP MCP servers work.
@@ -76,5 +76,5 @@ When you hit an hourly limit, you get a message like `Too many messages. Try aga
 
 ## Next
 
-- Happy with it? [Save a version](/build#drafts-and-versions), then [download](/ship/download) or [deploy](/ship/deploy) it.
+- Happy with it? [Save a version](/build#drafts-and-versions), then [deploy](/ship/deploy) it.
 - Something off? The [Agent loop](/build/agent-loop) page explains each step you see in the activity panel.

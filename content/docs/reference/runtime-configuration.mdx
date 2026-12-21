@@ -3,6 +3,10 @@ title: Runtime configuration
 description: Command-line flags and environment variables of the agent binary, including API keys, model keys, secret sources and heartbeats.
 ---
 
+<Callout type="info">
+  Deployments set all of this for you. This page is a reference for what the agent on a deployment's server reads, for troubleshooting.
+</Callout>
+
 An agent binary has its spec built in, so it needs no configuration file. Flags and environment variables change where it listens and where it finds secrets. Everything else (model, tools, prompt, auth mode) comes from the spec; see [Build a harness](/build).
 
 ## Flags
@@ -48,7 +52,6 @@ The binary also reads the variables its spec names:
 - the **API keys** variable, `HARNESS_API_KEYS` by default, when API keys are on;
 - any `${VAR}` used in the spec, for example in tool or MCP server headers.
 
-The editor's **How to run** section and the Docker bundle's `README.md` list the ones your binary reads.
 
 ## Model keys
 
@@ -117,7 +120,7 @@ It never includes prompts, replies, tool arguments or user identifiers.
 
 Set `OPENHARNESS_HEARTBEAT_SECONDS` to a whole number from **30 to 3600** to change the interval. Any other value is ignored and the default of 5 minutes applies. The agent reads it before every heartbeat, so it can also come from a secret source and change without a restart.
 
-Heartbeats are on only when OpenHarness configures them: a deployment's platform secret holds the heartbeat address and a per-deployment token (`OPENHARNESS_HEARTBEAT_URL` and `OPENHARNESS_DEPLOYMENT_TOKEN`). Don't change them. A **downloaded binary** has neither, so it sends no heartbeats.
+Heartbeats are on only when OpenHarness configures them: a deployment's platform secret holds the heartbeat address and a per-deployment token (`OPENHARNESS_HEARTBEAT_URL` and `OPENHARNESS_DEPLOYMENT_TOKEN`). Don't change them.
 
 If a heartbeat can't be delivered because of a network error or a temporary server error, its counts go with the next one. The agent logs the first failure and then every tenth.
 

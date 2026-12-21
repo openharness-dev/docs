@@ -1,16 +1,13 @@
 ---
 title: Agent API
-description: The HTTP API every OpenHarness agent serves, downloaded or deployed. OpenAI-compatible chat completions, models, health and readiness.
+description: The HTTP API every OpenHarness agent serves. OpenAI-compatible chat completions, models, health and readiness.
 ---
 
-Every agent, whether you [downloaded](/ship/download) it or [deployed](/ship/deploy) it, serves the same HTTP API. The chat endpoint is compatible with OpenAI's Chat Completions API, so the OpenAI SDKs and other OpenAI-compatible clients work by changing the base URL.
+Every [deployed](/ship/deploy) agent serves the same HTTP API. The chat endpoint is compatible with OpenAI's Chat Completions API, so the OpenAI SDKs and other OpenAI-compatible clients work by changing the base URL.
 
 ## Base URL
 
-| Where it runs | Base URL |
-|---|---|
-| Downloaded binary | `http://127.0.0.1:8080/v1` by default. The host and port come from the spec, `--host`, `--port` or `PORT`. |
-| Deployment | `https://<name>.run.openharness.tech/v1`, shown on the deployment's page. |
+`https://<name>.run.openharness.tech/v1`, shown on the deployment's page.
 
 ## Endpoints
 
@@ -25,14 +22,13 @@ Every agent, whether you [downloaded](/ship/download) it or [deployed](/ship/dep
 
 ## Authentication
 
-When API keys are on, send a key as a bearer token on every `/v1/` request:
+Send an API key as a bearer token on every `/v1/` request:
 
 ```http
 Authorization: Bearer <key>
 ```
 
-- **Deployments** always require a key. Create keys on the deployment's page; see [API keys](/ship/api-keys).
-- **Downloaded binaries** use the spec's auth mode. With `none` (the default), no key is needed. With `bearer`, the binary accepts the keys in the environment variable the spec names (`HARNESS_API_KEYS` by default). See [Identity and API](/build/identity-and-api) and [Runtime configuration](/reference/runtime-configuration#api-keys).
+Deployments always require a key. Create keys on the deployment's page; see [API keys](/ship/api-keys).
 
 `/healthz` and `/readyz` never need a key.
 
@@ -209,8 +205,6 @@ for await (const chunk of stream) {
 
 </Tab>
 </Tabs>
-
-For a downloaded binary without API keys, use `http://127.0.0.1:8080/v1` as the base URL. The OpenAI SDKs need some API key value, so pass any string, such as `"not-needed"`.
 
 ## Models
 

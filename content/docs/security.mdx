@@ -43,9 +43,9 @@ Alert emails contain the harness name, environment, a short status and a link. N
 
 **Harness versions** can't be changed once saved. Each carries a SHA-256 of its contents.
 
-## Binaries you download
+## The agent on your server
 
-Binaries are built from pinned sources with no network access, and each build of a saved version is signed. Check a download against the public key at [app.openharness.tech/signing-key.pub](https://app.openharness.tech/signing-key.pub) with `minisign`; the harness's **Builds** section shows the command.
+The agent a deployment runs is built from pinned sources with no network access and signed. The server checks it against a pinned hash before it runs. The signing public key is at [app.openharness.tech/signing-key.pub](https://app.openharness.tech/signing-key.pub).
 
 ## Stored data
 

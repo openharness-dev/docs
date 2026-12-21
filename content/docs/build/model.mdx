@@ -167,7 +167,7 @@ The builder's **Quick fill** buttons set the provider, model, base URL and key v
 
 ## Gotchas
 
-- **Keys live in the environment, not the spec.** The spec only names the variable. Saved harnesses are shared with your organization, so the editor flags a spec that contains an inline `apiKey` and offers to remove it. How keys reach a download or a deployment is covered in [Model keys](/ship/model-keys).
+- **Keys live in the environment, not the spec.** The spec only names the variable. Saved harnesses are shared with your organization, so the editor flags a spec that contains an inline `apiKey` and offers to remove it. How keys reach a deployment is covered in [Model keys](/ship/model-keys).
 - **Every fallback needs its own key variable** if it's on a different provider.
 - **`baseUrl` for Anthropic has no `/v1`.** The agent adds `/v1/messages` itself. For OpenAI-compatible providers, include `/v1` (or whatever path comes before `/chat/completions`).
 - **`localhost` means the machine the agent runs on.** An Ollama base URL like `http://localhost:11434/v1` works in a binary on your laptop, not in a test instance.

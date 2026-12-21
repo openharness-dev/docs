@@ -63,6 +63,3 @@ Until a model key is set, the agent runs but reports **not ready**: its heartbea
 
 The connection's role is allowed to read secrets under the connection's prefix, so it could technically read this one; OpenHarness doesn't use that permission for your model keys. See [what the role can do](/ship/connect-aws#what-the-role-can-and-cant-do).
 
-## Downloaded binaries
-
-A [downloaded binary](/ship/download) reads model keys from its environment, or from a secret source you point it at with `--secrets`. See [Runtime configuration](/reference/runtime-configuration#secrets).
