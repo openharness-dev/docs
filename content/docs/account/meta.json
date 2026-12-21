@@ -1,4 +1,10 @@
 {
   "title": "Account",
-  "pages": ["organizations-and-roles", "sign-in", "plans-and-billing", "delete"]
+  "pages": [
+    "organizations-and-roles",
+    "sign-in",
+    "single-sign-on",
+    "plans-and-billing",
+    "delete"
+  ]
 }

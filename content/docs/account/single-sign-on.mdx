@@ -1,0 +1,91 @@
+---
+title: Single sign-on
+description: Sign in through your company's identity provider over OIDC or SAML, verify your email domain, and require single sign-on for everyone at it. Enterprise plan.
+---
+
+With single sign-on (SSO), people at your company sign in to OpenHarness through your own identity provider, such as Okta, Microsoft Entra ID, Google Workspace, OneLogin or JumpCloud. OpenHarness supports **OIDC** (OpenID Connect) and **SAML 2.0**.
+
+<Callout type="info">
+  Single sign-on is part of the **Enterprise** plan. [Contact us](mailto:contact@openharness.tech?subject=OpenHarness%20Enterprise) to upgrade.
+  On other plans, **Organization → Single sign-on** shows how to get it.
+</Callout>
+
+Owners and admins manage it under **Organization → Single sign-on**.
+
+## Set it up
+
+<Steps>
+<Step>
+
+### Create an app in your identity provider
+
+Create an OIDC web app or a SAML app for OpenHarness. You'll paste its details into OpenHarness, then come back to it to enter the addresses OpenHarness shows.
+
+</Step>
+<Step>
+
+### Add the provider
+
+Enter the **email domain** it's for, such as `acme.com`, and pick the protocol:
+
+- **OIDC:** the issuer URL (it must start with `https://`), the client ID and the client secret. OpenHarness reads the rest from the issuer's discovery document.
+- **SAML:** your identity provider's metadata XML.
+
+There can be one provider per email domain. If your domain is already taken, [contact us](mailto:contact@openharness.tech).
+
+</Step>
+<Step>
+
+### Finish the app in your identity provider
+
+The provider's card now shows what your identity provider needs:
+
+- **OIDC:** the sign-in redirect URI, `https://app.openharness.tech/api/auth/sso/callback/<provider id>`.
+- **SAML:** the ACS (reply) URL and the SP entity ID, which is also the metadata URL. Send the email address as the NameID, and sign the assertions.
+
+</Step>
+<Step>
+
+### Verify the domain
+
+Select **Show the TXT record** and add it to your domain's DNS: the name is `_openharness-sso-<provider id>.<your domain>`. Then select **Verify domain**. DNS changes can take a few minutes to appear.
+
+Nobody can sign in through the provider until the domain is verified.
+
+</Step>
+</Steps>
+
+## Sign in with SSO
+
+On the sign-in page, select **Sign in with SSO** and enter your work email. OpenHarness sends you to your identity provider and back.
+
+Only addresses at the provider's domain can sign in through it. If your identity provider sends back any other address, the sign-in is refused and no account is created.
+
+## Who joins, and with which role
+
+Anyone at the domain who signs in through your identity provider joins your organization automatically, even if they weren't invited. They join with the provider's **default role**: **Developer** or **Viewer**. Change it on the provider's card; change individual roles under **Members**.
+
+People who join this way have a verified email, so they can use OpenHarness straight away. Someone with an existing OpenHarness account at the same address keeps it: signing in through SSO adds the provider to that account.
+
+<Callout type="warn">
+  Removing someone under **Members** isn't enough on its own: if they can still sign in to your identity provider, they rejoin the
+  next time they sign in. Remove them in your identity provider as well. Automatic deprovisioning (SCIM) isn't available yet.
+</Callout>
+
+## Require single sign-on
+
+Turn on **Require single sign-on for &lt;domain&gt;** to make your identity provider the only way in for everyone at the domain:
+
+- Passwords, Google, GitHub and passkeys stop working for addresses at the domain.
+- Turning it on signs everyone at the domain out of OpenHarness, except your own current session. It can take up to 5 minutes for those sessions to end.
+- You can turn it on only after the domain is verified **and** you have signed in through the provider yourself at least once, so a misconfigured provider can't lock your organization out.
+
+## Remove a provider
+
+**Remove provider** (type the domain to confirm) turns single sign-on off for the domain. People sign in with a password, Google, GitHub or a passkey again, and members stay in the organization.
+
+If the organization leaves the Enterprise plan, nobody can sign in through its providers any more, and a required domain no longer blocks other sign-ins. Owners and admins can still remove the providers.
+
+## In the audit log
+
+Adding, verifying, changing and removing a provider, and everyone who joins through single sign-on, are recorded in the [audit log](/account/organizations-and-roles).
