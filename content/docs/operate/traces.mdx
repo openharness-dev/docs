@@ -3,29 +3,40 @@ title: Traces
 description: See what a deployed agent did for each request, step by step, without any conversation content leaving your cloud.
 ---
 
-Every deployment has a **Traces** tab. Open a deployment from **Deployments** in [the app](https://app.openharness.tech), then pick **Traces**. Each row is one request to the [agent API](/reference/agent-api); open one to see its steps on a timeline.
+Every deployment has a **Traces** tab. Open a deployment from **Deployments** in [the app](https://app.openharness.tech), then pick **Traces**. Each row is one request to the [agent API](/reference/agent-api). Open one, or paste its trace id into **Find**, to see the request on its own page.
 
 ## What a trace shows
 
 For each request:
 
 - when it started, how long it took, and how it ended: **ok**, **error** (with a category such as timed out, couldn't reach a service, or an upstream answered HTTP 429) or **blocked** (by a guardrail or hook);
+- the harness version that served it, whether the caller asked for a streamed answer, and how many messages the request carried (not their text);
 - the model that answered, and the tokens in and out;
 - each step, with when it started and how long it took:
 
 | Step | What you see |
 |---|---|
-| Model call | The model, tokens in and out, how many tool calls it asked for, and how it finished |
-| Tool | The tool's name, how long it ran, the size of its result in characters, and whether it returned an error |
+| Model call | The model, tokens in and out, how many tool calls it asked for, and how it finished; how many attempts it took (retries), whether a [fallback model](/build/model) answered, and, for streamed answers, the time to the first token |
+| Tool | The tool's name and kind (built-in, HTTP, MCP with its server's name, skill, memory), how long it ran, the size of its result in characters, whether it returned an error, and which tools ran alongside it |
+| Sub-agent | The sub-agent's name and how long it ran; its own steps follow, indented and labelled with its name |
 | Tool denied | The tool's name ([permissions](/build/permissions) refused it) |
 | Guardrail blocked or warning | Input or output, and the rule's name |
 | Self-check revision | Which round |
 | Context compacted | The strategy |
 | Plan | That the agent made a plan (not the plan itself) |
 
-Steps a [sub-agent](/build/sub-agents) took are indented under the step that called it. A trace keeps at most 200 steps; the page says how many more there were.
+A trace keeps at most 200 steps; the page says how many more there were.
 
-Use **Errors** or **Blocked** to see only those, and **Older traces** to page back. To find one request, paste its trace id: responses carry it in the `X-Harness-Trace-Id` header when [observability](/build/observability) has `traceHeader` on, and in `harness_trace_id` on the last streamed chunk.
+On the Traces tab, use **Errors** or **Blocked** to see only those, and **Older traces** to page back. To find one request, paste its trace id: responses carry it in the `X-Harness-Trace-Id` header when [observability](/build/observability) has `traceHeader` on, and in `harness_trace_id` on the last streamed chunk.
+
+## A request's page
+
+Each trace has its own page, which you can link to:
+
+- **Summary:** the duration (and the time to the first token), tokens in and out, the number of model calls (with retries and fallbacks), and tool calls (with failures and sub-agents).
+- **Where the time went:** how the request's time splits between the model, tools (sub-agents included) and the agent itself, and which step was slowest.
+- **Steps:** every step on a time axis, in the order they started. Failed and blocked steps are outlined. Select one, or move with the arrow keys, to see its details.
+- **Newer** and **Older** step through the deployment's requests one at a time.
 
 ## What a trace never contains
 
