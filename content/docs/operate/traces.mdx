@@ -1,0 +1,55 @@
+---
+title: Traces
+description: See what a deployed agent did for each request, step by step, without any conversation content leaving your cloud.
+---
+
+Every deployment has a **Traces** tab. Open a deployment from **Deployments** in [the app](https://app.openharness.tech), then pick **Traces**. Each row is one request to the [agent API](/reference/agent-api); open one to see its steps on a timeline.
+
+## What a trace shows
+
+For each request:
+
+- when it started, how long it took, and how it ended: **ok**, **error** (with a category such as timed out, couldn't reach a service, or an upstream answered HTTP 429) or **blocked** (by a guardrail or hook);
+- the model that answered, and the tokens in and out;
+- each step, with when it started and how long it took:
+
+| Step | What you see |
+|---|---|
+| Model call | The model, tokens in and out, how many tool calls it asked for, and how it finished |
+| Tool | The tool's name, how long it ran, the size of its result in characters, and whether it returned an error |
+| Tool denied | The tool's name ([permissions](/build/permissions) refused it) |
+| Guardrail blocked or warning | Input or output, and the rule's name |
+| Self-check revision | Which round |
+| Context compacted | The strategy |
+| Plan | That the agent made a plan (not the plan itself) |
+
+Steps a [sub-agent](/build/sub-agents) took are indented under the step that called it. A trace keeps at most 200 steps; the page says how many more there were.
+
+Use **Errors** or **Blocked** to see only those, and **Older traces** to page back. To find one request, paste its trace id: responses carry it in the `X-Harness-Trace-Id` header when [observability](/build/observability) has `traceHeader` on, and in `harness_trace_id` on the last streamed chunk.
+
+## What a trace never contains
+
+Traces are built on your agent's server, from a fixed list of fields, and checked again when OpenHarness receives them. They never contain:
+
+- prompts, answers, or system prompts;
+- tool arguments or tool results (only a result's size);
+- a plan's text;
+- error messages (only a category such as `timeout`, `network` or `http_429`);
+- session ids, user ids or anything else about who made the request;
+- model keys or any other secret.
+
+Model, tool and guardrail rule names are the ones in your harness's spec. See [Security](/security#your-conversations).
+
+## When traces arrive and how long they're kept
+
+The agent sends finished requests in batches about every 10 seconds, to the same place as its [heartbeats](/operate/metrics). If OpenHarness can't be reached, it keeps up to 1,000 and sends them later; past that, the oldest are dropped.
+
+You can see traces as far back as your plan keeps metrics: 7 days on Free, 30 on Pro, 90 on Team. They're stored for at most 90 days, and deleted when you remove the deployment. See [Plans and billing](/account/plans-and-billing).
+
+<Callout type="info">
+  A deployment created before traces existed starts sending them after its next **Update** or **Restart**, when its server gets a new build of the agent.
+</Callout>
+
+## Traces on your own server
+
+The agent can also write every event, with more detail, to a file on its own server: set `traceFile` in [observability](/build/observability). That file stays on the server and isn't sent anywhere.
