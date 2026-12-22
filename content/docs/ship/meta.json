@@ -2,6 +2,8 @@
   "title": "Ship",
   "pages": [
     "connect-aws",
+    "connect-gcp",
+    "connect-azure",
     "deploy",
     "manage",
     "api-keys",

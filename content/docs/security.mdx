@@ -3,27 +3,27 @@ title: Security
 description: How OpenHarness protects your cloud account, your keys, your data and your sign-in.
 ---
 
-This page explains how OpenHarness handles your AWS account, your keys and your data. For what personal data we collect and how long we keep it, see the [privacy policy](https://openharness.tech/privacy).
+This page explains how OpenHarness handles your cloud account, your keys and your data. For what personal data we collect and how long we keep it, see the [privacy policy](https://openharness.tech/privacy).
 
-## Your AWS account
+## Your cloud account
 
-**No long-lived AWS keys.** You don't give OpenHarness an access key. You create a role in your AWS account with CloudFormation, and that role trusts only your organization's connection. See [Connect AWS](/ship/connect-aws).
+**No long-lived cloud keys.** You don't give OpenHarness an access key, a service account key or a client secret. You create an identity in your cloud account that trusts only your organization's connection: a role made with CloudFormation on AWS, a service account behind a workload identity provider on Google Cloud, or a managed identity with a federated credential on Azure. See Connect [AWS](/ship/connect-aws), [Google Cloud](/ship/connect-gcp) or [Azure](/ship/connect-azure).
 
-- OpenHarness gets a short-lived token for each action, valid for 5 minutes, and exchanges it with AWS for temporary credentials.
-- The role trusts only that one connection of your organization, not OpenHarness in general.
-- The role can act only on resources OpenHarness tagged for that connection and named under `openharness/<connection>`. It can't touch anything else in your account.
+- OpenHarness gets a short-lived token for each action, valid for 5 minutes, and exchanges it with your cloud for temporary credentials.
+- The identity trusts only that one connection of your organization, not OpenHarness in general.
+- What it can act on is limited: on AWS, resources tagged for that connection and named under `openharness/<connection>`; on Azure, one resource group. On Google Cloud its roles cover the project, so use a project just for OpenHarness.
 - Only owners and admins can connect or change cloud accounts. Every connection, deploy, key change and removal is recorded in the [audit log](/operate/audit-log).
 
 **On the server we create for your agent:**
 
 - No secrets in the server's launch settings. The agent reads its keys at run time.
-- The server's own role can read only its own two secrets.
-- The instance metadata service requires session tokens (IMDSv2 only).
+- The server's own identity (an IAM role, a service account, or a managed identity) can read only its own two secrets.
+- On AWS the instance metadata service requires session tokens (IMDSv2 only); on Google Cloud the VM is a Shielded VM and on Azure x86-64 VMs use Trusted Launch. Password and project SSH sign-in are off, and only ports 80 and 443 are open.
 - The agent binary and its web server are checked against pinned hashes before they run, and run as unprivileged services.
 
 ## Your keys
 
-**Model keys stay in your AWS account.** The model provider keys your deployed agent uses are stored in AWS Secrets Manager in your account. Your agent reads them with its own role and calls your model provider directly. OpenHarness never reads them back. See [Model keys](/ship/model-keys).
+**Model keys stay in your cloud account.** The model provider keys your deployed agent uses are stored in your account's secret store (AWS Secrets Manager, Google Secret Manager or Azure Key Vault). Your agent reads them with its own identity and calls your model provider directly. OpenHarness never reads them back. See [Model keys](/ship/model-keys).
 
 **Endpoint API keys are stored hashed.** An API key for your agent's endpoint is shown once, when you create it. OpenHarness and your agent store only a SHA-256 hash of it, and your agent compares keys in constant time. A revoked key stops working within 5 minutes. See [API keys](/ship/api-keys).
 
@@ -49,7 +49,7 @@ The agent a deployment runs is built from pinned sources with no network access 
 
 ## Stored data
 
-- **Deployment state** (the record of what OpenHarness created in your AWS account) is encrypted before it's stored, and never contains your AWS credentials.
+- **Deployment state** (the record of what OpenHarness created in your cloud account) is encrypted before it's stored, and never contains cloud credentials.
 - **Backups** are kept in private storage. Deployment state in them is encrypted, and database backups contain no plaintext passwords, API keys or tokens.
 - **Traffic** to the app uses HTTPS only (HSTS).
 

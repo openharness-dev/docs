@@ -3,9 +3,9 @@ title: Quickstart
 description: From sign-up to a running agent with an HTTPS endpoint, in about ten minutes.
 ---
 
-You'll create a harness from a preset, test it in the browser, save a version, and deploy it to your AWS account.
+You'll create a harness from a preset, test it in the browser, save a version, and deploy it to your own cloud account.
 
-**You need:** an API key from a model provider (for example OpenAI, OpenRouter, DeepSeek or Anthropic). To deploy, you also need an AWS account where you can create a CloudFormation stack.
+**You need:** an API key from a model provider (for example OpenAI, OpenRouter, DeepSeek or Anthropic). To deploy, you also need an AWS account where you can create a CloudFormation stack, or a Google Cloud project or Azure subscription you own.
 
 <Steps>
 <Step>
@@ -47,10 +47,10 @@ When it behaves the way you want, **save a version** with a short message. Versi
 
 ### Deploy it
 
-1. **Connect AWS:** in **Cloud accounts**, add your AWS account and create the CloudFormation stack it gives you. No AWS keys are shared. See [Connect AWS](/ship/connect-aws).
+1. **Connect a cloud account:** in **Cloud accounts**, add your AWS account, Google Cloud project or Azure subscription, then create the CloudFormation stack (AWS) or run the Cloud Shell script (Google Cloud, Azure) it gives you. No cloud keys are shared. See Connect [AWS](/ship/connect-aws), [Google Cloud](/ship/connect-gcp) or [Azure](/ship/connect-azure).
 2. **Point an environment at your version:** on the harness page, promote the version to an environment such as **dev**.
-3. **Deploy:** in **Deployments → New deployment**, pick the harness, the environment, your AWS account, a region and an instance size. The app shows the expected AWS cost.
-4. **Add your model key:** when the deployment is active, open its **Settings** tab and save your model provider's key. It goes straight into a secret in your AWS account. See [Model keys](/ship/model-keys).
+3. **Deploy:** in **Deployments → New deployment**, pick the harness, the environment, your cloud account, a region and a server size. The app shows the expected cost in your cloud.
+4. **Add your model key:** when the deployment is active, open its **Settings** tab and save your model provider's key. It goes straight into a secret in your cloud account. See [Model keys](/ship/model-keys).
 5. **Call it** with the API key shown when you created the deployment:
 
 ```bash

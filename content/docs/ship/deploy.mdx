@@ -1,16 +1,16 @@
 ---
-title: Deploy to AWS
-description: Run a saved harness version on a server in your own AWS account, behind an HTTPS endpoint with API keys.
+title: Deploy
+description: Run a saved harness version on a server in your own AWS, Google Cloud or Azure account, behind an HTTPS endpoint with API keys.
 ---
 
-A deployment runs one environment of a harness (dev, staging or production) on a server in your AWS account. OpenHarness builds the agent, creates the server and everything around it, gives it an HTTPS address, and keeps it up to date when you ship new versions. For the model behind it, see [Deployments](/concepts/deployments).
+A deployment runs one environment of a harness (dev, staging or production) on a server in your own cloud account: AWS, Google Cloud or Azure. OpenHarness builds the agent, creates the server and everything around it, gives it an HTTPS address, and keeps it up to date when you ship new versions. For the model behind it, see [Deployments](/concepts/deployments).
 
 ## Before you start
 
-- A [verified AWS connection](/ship/connect-aws).
+- A verified connection: [AWS](/ship/connect-aws), [Google Cloud](/ship/connect-gcp) or [Azure](/ship/connect-azure).
 - A harness with at least one **saved version**. Deployments run versions, never the draft.
 - A role that can deploy: developers can deploy to dev and staging; production needs an owner or admin.
-- A default VPC in the region you pick, whose subnets give new instances a public IP address. New AWS accounts have one in every region.
+- On AWS, a default VPC in the region you pick, whose subnets give new instances a public IP address. New AWS accounts have one in every region. On Google Cloud and Azure, the connection's setup script creates what's needed.
 
 ## Create a deployment
 
@@ -34,8 +34,13 @@ Choose what to run:
 Choose where it runs:
 
 - **Cloud account**: one of your verified connections.
-- **Region**: starts at the connection's default region. The app offers `us-east-1`, `us-east-2`, `us-west-2`, `ca-central-1`, `eu-west-1`, `eu-west-2`, `eu-central-1`, `eu-north-1`, `ap-south-1`, `ap-southeast-1`, `ap-southeast-2`, `ap-northeast-1` and `sa-east-1`.
-- **Server size**: one of the instance types below.
+- **Region**: starts at the connection's default region.
+- **Server size**: one of the sizes below for the connection's cloud.
+
+<Tabs items={["AWS", "Google Cloud", "Azure"]}>
+<Tab value="AWS">
+
+Regions: `us-east-1`, `us-east-2`, `us-west-2`, `ca-central-1`, `eu-west-1`, `eu-west-2`, `eu-central-1`, `eu-north-1`, `ap-south-1`, `ap-southeast-1`, `ap-southeast-2`, `ap-northeast-1` and `sa-east-1`.
 
 | Instance type | vCPU | Memory | Processor |
 |---|---|---|---|
@@ -46,7 +51,35 @@ Choose where it runs:
 | `t3.small` | 2 | 2 GB | x86-64 |
 | `t3.medium` | 2 | 4 GB | x86-64 |
 
-OpenHarness builds the matching binary for the processor. The form shows an **Estimated AWS cost** for the size and region; see [Costs](/ship/costs).
+</Tab>
+<Tab value="Google Cloud">
+
+Regions: `us-central1`, `us-east1`, `us-east4`, `us-west1`, `northamerica-northeast1`, `europe-west1`, `europe-west2`, `europe-west3`, `europe-west4`, `europe-north1`, `asia-south1`, `asia-southeast1`, `asia-northeast1`, `australia-southeast1` and `southamerica-east1`. The server goes in the region's first available zone.
+
+| Machine type | vCPU | Memory | Processor |
+|---|---|---|---|
+| `e2-micro` | 2 (shared) | 1 GB | x86-64 |
+| `e2-small` (default) | 2 (shared) | 2 GB | x86-64 |
+| `e2-medium` | 2 (shared) | 4 GB | x86-64 |
+
+</Tab>
+<Tab value="Azure">
+
+Regions: `eastus`, `eastus2`, `westus2`, `westus3`, `canadacentral`, `northeurope`, `westeurope`, `uksouth`, `germanywestcentral`, `swedencentral`, `centralindia`, `southeastasia`, `japaneast`, `australiaeast` and `brazilsouth`.
+
+| VM size | vCPU | Memory | Processor |
+|---|---|---|---|
+| `Standard_B2pts_v2` | 2 | 1 GB | ARM (Ampere) |
+| `Standard_B2pls_v2` | 2 | 4 GB | ARM (Ampere) |
+| `Standard_B2ats_v2` (default) | 2 | 1 GB | x86-64 (AMD) |
+| `Standard_B2als_v2` | 2 | 4 GB | x86-64 (AMD) |
+
+The ARM sizes aren't offered in `brazilsouth`, so the form leaves them out there.
+
+</Tab>
+</Tabs>
+
+OpenHarness builds the matching binary for the processor. The form shows the estimated cost in your cloud for the size and region; see [Costs](/ship/costs).
 
 </Step>
 <Step>
@@ -64,7 +97,12 @@ Select **Follow its progress** to watch it. The page refreshes itself while the 
 
 ## What gets created in your account
 
-Everything is created by the connection's role, in the region you picked, and tagged with:
+Everything is created by the connection's identity, in the region you picked. `<name>` is the deployment's name (see the endpoint below) and `<id>` is the connection's short ID.
+
+<Tabs items={["AWS", "Google Cloud", "Azure"]}>
+<Tab value="AWS">
+
+Everything is tagged with:
 
 - `openharness:connection`: the connection's ID;
 - `openharness:deployment`: the deployment's ID;
@@ -80,13 +118,42 @@ Everything is created by the connection's role, in the region you picked, and ta
 | Launch template | `oh-<name>` | Only tags the network interface AWS creates with the server. |
 | EC2 instance | `openharness-<name>` | Amazon Linux 2023 on the size you chose, with a 20 GB encrypted gp3 disk. Instance metadata is IMDSv2 only. |
 
-`<name>` is the deployment's name (see the endpoint below) and `<id>` is the connection's short ID.
-
-On first boot the server downloads two programs and checks each against a pinned hash before it runs: the agent, built and signed by OpenHarness for this version, and [Caddy](https://caddyserver.com), which gets a Let's Encrypt certificate and forwards HTTPS to the agent. Both run as unprivileged system services. No secrets are written to disk or put in the launch configuration; the agent reads its two secrets with the instance role, and re-reads them every 5 minutes.
-
 <Callout type="info">
   If your connection's stack is older than launch templates, the deploy goes ahead without one and only the network interface stays untagged. The deployment's events say so. [Update the stack](/ship/connect-aws#update-the-stack) to fix it for the next server.
 </Callout>
+
+</Tab>
+<Tab value="Google Cloud">
+
+The VM, its disk and the secrets carry the labels `openharness-connection`, `openharness-deployment` and `openharness-org` (Google labels can't contain `:`).
+
+| Resource | Name | What it's for |
+|---|---|---|
+| Secret Manager secret | `oh-<id>-<name>-platform` | Managed by OpenHarness: the hashes of your endpoint API keys, and the agent's heartbeat address and token. Don't edit it. |
+| Secret Manager secret | `oh-<id>-<name>-env` | Your model keys. Created empty; see [Model keys](/ship/model-keys). |
+| Service account | `oh<hash>@<project>.iam.gserviceaccount.com` | The VM runs as it. It can read those two secrets, and nothing else. |
+| Firewall rule | `oh-<name>`, on the `openharness` network | Allows ports 443 (HTTPS) and 80 (for the certificate) in, to this deployment's VM only. |
+| Compute Engine VM | `oh-<name>` | Ubuntu 24.04 LTS on the size you chose, with a 20 GB balanced persistent disk (encrypted by Google), Shielded VM (Secure Boot, vTPM), and project SSH keys blocked. |
+
+</Tab>
+<Tab value="Azure">
+
+Everything is in the resource group `openharness-<id>` and tagged `openharness:connection`, `openharness:deployment`, `openharness:org` and `Name`.
+
+| Resource | Name | What it's for |
+|---|---|---|
+| Managed identity | `oh-<name>` | The VM runs as it. It can read the deployment's key vault, and nothing else. |
+| Key vault | `oh<hash>` | Holds two secrets: `platform`, managed by OpenHarness (the hashes of your endpoint API keys, and the agent's heartbeat address and token; don't edit it), and `env`, your model keys, created empty (see [Model keys](/ship/model-keys)). |
+| Network security group | `oh-<name>` | Allows ports 443 (HTTPS) and 80 (for the certificate) in. |
+| Virtual network | `oh-<name>` | One subnet, behind that security group. |
+| Public IP address | `oh-<name>-ip` | A static IPv4 address for the server. |
+| Network interface | `oh-<name>-nic` | Connects the server to the subnet and its address. |
+| Virtual machine | `oh-<name>` | Ubuntu 24.04 LTS on the size you chose, with a 30 GB Standard SSD disk (encrypted by Azure), Trusted Launch on x86-64 sizes, and password sign-in turned off. |
+
+</Tab>
+</Tabs>
+
+On first boot the server downloads two programs and checks each against a pinned hash before it runs: the agent, built and signed by OpenHarness for this version, and [Caddy](https://caddyserver.com), which gets a Let's Encrypt certificate and forwards HTTPS to the agent. Both run as unprivileged system services. No secrets are written to disk or put in the server's configuration; the agent reads its two secrets with the server's own cloud identity, and re-reads them every 5 minutes.
 
 ## The endpoint
 
@@ -121,14 +188,14 @@ A deployed agent always requires API keys, whatever auth mode the spec sets. It 
 | `active` | Running and serving requests. |
 | `paused` | The server is stopped. The disk, secrets and keys are kept. |
 | `failed` | A step failed. The page says which one and why. |
-| `destroying` | Removing everything from your AWS account. |
+| `destroying` | Removing everything from your cloud account. |
 | `destroyed` | Removed. Nothing is left in your account. |
 
 While a change runs, the page header shows what's happening, such as "Building the agent" or "Waiting for the agent to answer". The **Events** tab keeps a history of every change, who made it, and when.
 
 ## When a deployment fails
 
-A failed deployment shows what went wrong, which step failed, and the error from AWS. The steps are:
+A failed deployment shows what went wrong, which step failed, and the error from your cloud. The steps are:
 
 - **Preparing the deployment**
 - **Signing in to your cloud account**
@@ -140,8 +207,9 @@ A failed deployment shows what went wrong, which step failed, and the error from
 
 The app recognizes common causes:
 
-- **Missing permission in your cloud account.** The role doesn't allow an action. It shows the denied action and resource. [Update the stack](/ship/connect-aws#update-the-stack) with the latest template, then retry.
-- **Your cloud account hit a limit.** For example, an EC2 vCPU quota. Ask AWS for a higher limit in Service Quotas, pick a smaller server, or remove deployments you don't need, then retry.
+- **Missing permission in your cloud account.** The connection's identity doesn't allow an action. It shows the denied action and resource. Update the setup, then retry: on AWS, [update the stack](/ship/connect-aws#update-the-stack) with the latest template; on [Google Cloud](/ship/connect-gcp#update-the-setup) or [Azure](/ship/connect-azure#update-the-setup), run the setup script again.
+- **An API isn't turned on in your project** (Google Cloud) or **a resource provider isn't registered in your subscription** (Azure). Run the setup script again, then retry.
+- **Your cloud account hit a limit.** For example, a vCPU quota. Ask your cloud for a higher limit (Service Quotas on AWS, Quotas on Google Cloud and Azure), pick a smaller server, or remove deployments you don't need, then retry.
 - **That server size isn't available there right now.** Remove the deployment and deploy again with another size or region.
 
 Select **Retry** to run the failed step again. Every step is safe to repeat, so a retry continues from whatever already exists in your account. If a removal, pause or resume failed, Retry repeats that.

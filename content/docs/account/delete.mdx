@@ -33,13 +33,13 @@ Your account, sign-in methods, passkeys and sessions are removed.
 The page lists anything in the way. You can't delete your account while:
 
 - **You're the only owner of an organization that has other members.** Make another member an owner first (**Organization → Members**). See [Organizations and roles](/account/organizations-and-roles).
-- **An organization only you belong to still has deployments.** Remove them first (**Deployments → Actions → Remove**). Paused deployments count too: they still exist in your AWS account. See [Manage deployments](/ship/manage).
+- **An organization only you belong to still has deployments.** Remove them first (**Deployments → Actions → Remove**). Paused deployments count too: they still exist in your cloud account. See [Manage deployments](/ship/manage).
 - **An organization only you belong to has a paid subscription.** Cancel it first (**Organization → Billing → Manage billing**). See [Plans and billing](/account/plans-and-billing).
 
 ### What's kept
 
 - **The audit log** of each organization keeps its record of changes for a year, as the [privacy policy](https://openharness.tech/privacy) says. Entries you made show **Deleted user** as who made them.
-- **Your AWS account isn't touched.** The role you created for OpenHarness with CloudFormation stays. Delete its CloudFormation stack in your AWS console if you no longer need it. See [Connect AWS](/ship/connect-aws).
+- **Your cloud accounts aren't touched.** What you set up for OpenHarness stays: the CloudFormation stack on AWS, the workload identity provider and service account on Google Cloud, or the resource groups on Azure. Delete them if you no longer need them; see Remove the connection for [AWS](/ship/connect-aws#remove-the-connection), [Google Cloud](/ship/connect-gcp#remove-the-connection) or [Azure](/ship/connect-azure#remove-the-connection).
 
 ## Delete an organization
 
@@ -59,7 +59,7 @@ Deleting removes the organization with its harnesses, versions, builds, cloud ac
   </Step>
 </Steps>
 
-The organization's audit log is kept for a year, then deleted. Your AWS account's OpenHarness role isn't touched, as above.
+The organization's audit log is kept for a year, then deleted. What you set up in your cloud accounts isn't touched, as above.
 
 ## Privacy and cookies
 

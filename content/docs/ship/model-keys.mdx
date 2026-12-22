@@ -1,9 +1,9 @@
 ---
 title: Model keys
-description: Give a deployed agent its model provider key. It lives only in a secret in your AWS account, never with OpenHarness.
+description: Give a deployed agent its model provider key. It lives only in a secret in your own cloud account, never with OpenHarness.
 ---
 
-A deployed agent calls your model provider directly, with your key. That key lives in **one place**: a Secrets Manager secret in your own AWS account. OpenHarness doesn't store it.
+A deployed agent calls your model provider directly, with your key. That key lives in **one place**: a secret in your own cloud account (AWS Secrets Manager, Google Secret Manager or Azure Key Vault). OpenHarness doesn't store it.
 
 ## Which keys the agent needs
 
@@ -13,7 +13,7 @@ When OpenHarness deploys, it works out which environment variables the agent rea
 - the API key variables of any fallback models;
 - any `${VAR}` references in the spec, such as in MCP server or HTTP tool headers.
 
-It creates a secret named `openharness/<id>/<name>/env` with each of those names and an empty value. The deployment's **Settings** tab lists the names and the secret.
+It creates a secret with each of those names and an empty value: `openharness/<id>/<name>/env` on AWS, `oh-<id>-<name>-env` on Google Cloud, or `env` in the deployment's key vault on Azure. The deployment's **Settings** tab lists the names and the secret.
 
 Variables whose names start with `OPENHARNESS_` are not on the list; they're reserved for OpenHarness.
 
@@ -32,13 +32,16 @@ Fill in **every** key and select **Save keys**. Each value can be up to 8 KB.
 </Step>
 </Steps>
 
-The values go from the app straight to the secret in your AWS account, through the connection's role. OpenHarness doesn't keep them, write them to its database, or log them; it records only which names were saved, when, and by whom. The form clears afterwards.
+The values go from the app straight to the secret in your cloud account, through the connection's identity. OpenHarness doesn't keep them, write them to its database, or log them; it records only which names were saved, when, and by whom. The form clears afterwards.
 
 Each save **replaces the whole secret** with exactly the keys listed, so you always enter all of them.
 
-## Set keys with the AWS CLI
+## Set keys yourself
 
-You can also write the secret yourself, in the AWS console or with the CLI. The **Settings** tab shows this command with your region, secret name and key names filled in:
+You can also write the secret yourself. The **Settings** tab shows the command with your secret and key names filled in. The value must be a JSON object of names to string values.
+
+<Tabs items={["AWS", "Google Cloud", "Azure"]}>
+<Tab value="AWS">
 
 ```bash
 aws secretsmanager put-secret-value --region us-east-1 \
@@ -46,7 +49,31 @@ aws secretsmanager put-secret-value --region us-east-1 \
   --secret-string '{"DEEPSEEK_API_KEY":"sk-..."}'
 ```
 
-The value must be a JSON object of names to string values.
+You can also edit it in the Secrets Manager console.
+
+</Tab>
+<Tab value="Google Cloud">
+
+```bash
+printf '%s' '{"DEEPSEEK_API_KEY":"sk-..."}' | \
+  gcloud secrets versions add oh-<id>-<name>-env --project <project> --data-file=-
+```
+
+This adds a new version; the agent reads the latest. You can also add a version in the Secret Manager console.
+
+</Tab>
+<Tab value="Azure">
+
+```bash
+az rest --method put \
+  --url "https://management.azure.com/subscriptions/<subscription>/resourceGroups/openharness-<id>/providers/Microsoft.KeyVault/vaults/<vault>/secrets/env?api-version=2023-07-01" \
+  --body '{"properties":{"value":"{\"DEEPSEEK_API_KEY\":\"sk-...\"}"}}'
+```
+
+This goes through Azure Resource Manager, which your subscription role allows. The vault's access policy lets only the deployment's VM read secrets, so the portal's **Secrets** page won't open it unless you add an access policy for yourself.
+
+</Tab>
+</Tabs>
 
 ## When the agent picks them up
 
@@ -57,9 +84,9 @@ Until a model key is set, the agent runs but reports **not ready**: its heartbea
 ## What OpenHarness can see
 
 - OpenHarness created the secret empty and never reads it.
-- When you save keys from the app, they pass through OpenHarness only for that request, on their way to AWS.
-- The server's instance role can read only this secret and the platform secret.
-- Removing the deployment deletes this secret, without a recovery window. See [Manage a deployment](/ship/manage#remove).
+- When you save keys from the app, they pass through OpenHarness only for that request, on their way to your cloud.
+- The server's own identity can read only this secret and the platform secret.
+- Removing the deployment deletes this secret. On AWS and Google Cloud it's deleted at once and can't be restored; on Azure the key vault keeps it for 7 days (soft delete), then it's gone. See [Manage a deployment](/ship/manage#remove).
 
-The connection's role is allowed to read secrets under the connection's prefix, so it could technically read this one; OpenHarness doesn't use that permission for your model keys. See [what the role can do](/ship/connect-aws#what-the-role-can-and-cant-do).
+The connection's identity could technically read this secret: on AWS its role may read secrets under the connection's prefix, on Google Cloud it's a Secret Manager Admin in the project, and on Azure it could change the vault's access policy. OpenHarness doesn't use that for your model keys. See what each can do: [AWS](/ship/connect-aws#what-the-role-can-and-cant-do), [Google Cloud](/ship/connect-gcp#what-the-deployer-can-do), [Azure](/ship/connect-azure#what-the-identity-can-and-cant-do).
 

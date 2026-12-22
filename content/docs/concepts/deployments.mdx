@@ -3,11 +3,11 @@ title: Deployments
 description: An environment of a harness running in your own cloud account, managed from OpenHarness.
 ---
 
-A **deployment** runs one environment (dev, staging or production) of one harness in a cloud account you've connected. Today that's AWS; Google Cloud and Azure are coming.
+A **deployment** runs one environment (dev, staging or production) of one harness in a cloud account you've connected. That can be AWS, Google Cloud or Azure.
 
 ## Where it runs
 
-The agent runs on a server **in your AWS account**, created and managed by OpenHarness through a role you set up with CloudFormation. You pay AWS directly for it; the app shows an estimate before you deploy. Your agent calls your model provider directly, and your model keys stay in a secret in your account.
+The agent runs on a server **in your own cloud account**, created and managed by OpenHarness through an identity you set up there: a role made with CloudFormation on AWS, or one made by a Cloud Shell script on Google Cloud and Azure. You pay your cloud directly for it; the app shows an estimate before you deploy. Your agent calls your model provider directly, and your model keys stay in a secret in your account.
 
 ## What you get
 
@@ -29,4 +29,4 @@ The agent runs on a server **in your AWS account**, created and managed by OpenH
 | failed | Something went wrong; the page says what, and **Retry** tries again |
 | destroying / destroyed | Being removed / removed, with everything it created in your account |
 
-Start with [Connect AWS](/ship/connect-aws), then [Deploy](/ship/deploy).
+Start by connecting [AWS](/ship/connect-aws), [Google Cloud](/ship/connect-gcp) or [Azure](/ship/connect-azure), then [Deploy](/ship/deploy).

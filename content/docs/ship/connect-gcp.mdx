@@ -1,0 +1,141 @@
+---
+title: Connect a Google Cloud project
+description: Let OpenHarness deploy into your own Google Cloud project with one Cloud Shell script, short-lived tokens, and no service account keys.
+---
+
+Deployments can run in **your** Google Cloud project. To allow that, you run one setup script in Cloud Shell. It creates a service account that OpenHarness can act as with short-lived tokens, through Workload Identity Federation. No service account keys are created, shared or stored.
+
+## Before you start
+
+You need:
+
+- an **owner** or **admin** role in your OpenHarness organization;
+- a Google Cloud **project ID**, in a project with billing turned on;
+- the **Owner** role on that project, to run the setup script.
+
+<Callout type="warn">
+  Use a project just for OpenHarness. The deployer's roles apply to the whole project: it can manage VMs, firewall rules, secrets and service accounts anywhere in it (see [What the deployer can do](#what-the-deployer-can-do)).
+</Callout>
+
+## Connect
+
+<Steps>
+<Step>
+
+### Add the connection
+
+In the app, open **Cloud accounts**. Under **Connect a cloud account**, choose **Google Cloud**, then fill in:
+
+- **Name**: anything that helps you recognize it, such as `Production Google Cloud`.
+- **Project ID**: the project's ID (not its name or number), such as `my-project-123`.
+- **Default region**: where OpenHarness checks the connection, and the region a new deployment starts with. You can pick another region per deployment.
+
+Select **Add connection**. The connection appears with the status **pending**.
+
+</Step>
+<Step>
+
+### Run the setup script
+
+On the connection, select **Download the setup script**. It downloads `openharness-gcp-<id>.sh`, a script made for this connection only. Read it first: it only creates what's listed below.
+
+Open **Cloud Shell** in the Google Cloud console, upload the script (**⋮ → Upload**), and run it:
+
+```bash
+bash openharness-gcp-<id>.sh
+```
+
+The script is safe to run again. It:
+
+1. turns on the APIs it needs: Compute Engine, Secret Manager, IAM, IAM Service Account Credentials, Security Token Service and Cloud Resource Manager;
+2. creates a VPC network named `openharness` (auto mode), where deployments run;
+3. creates a workload identity pool named `openharness`, and in it an OIDC provider `oh-<id>` that trusts OpenHarness's token issuer, `https://app.openharness.tech/oidc`, only for this connection;
+4. creates the service account `oh-deployer-<id>@<project>.iam.gserviceaccount.com`, gives it the roles below, and lets only that provider act as it.
+
+</Step>
+<Step>
+
+### Paste the provider name
+
+The script ends by printing one line:
+
+```text
+projects/123456789012/locations/global/workloadIdentityPools/openharness/providers/oh-<id>
+```
+
+Paste it into the connection and select **Verify**.
+
+</Step>
+</Steps>
+
+When the check passes, the connection shows **verified** and you can [deploy](/ship/deploy) to it.
+
+## How the connection works
+
+The workload identity provider accepts only tokens from OpenHarness's issuer whose subject is `org:<your org>:connection:<this connection>` (its attribute condition), and only that subject may act as the deployer service account. A token for another connection, or another organization, is refused.
+
+When OpenHarness needs to act in your project (to verify the connection, deploy, update, pause, save model keys, or remove a deployment), it signs a fresh token for that one job. The token is valid for **5 minutes**. Google's Security Token Service exchanges it, and OpenHarness then gets a short-lived token for the deployer service account. OpenHarness holds no long-lived Google Cloud credentials.
+
+## What the deployer can do
+
+The deployer service account has these predefined roles on the project:
+
+| Role | What OpenHarness uses it for |
+|---|---|
+| Compute Instance Admin (v1) | Creating, starting, stopping and deleting the deployment's VMs and disks |
+| Compute Security Admin | Creating and deleting each deployment's firewall rule |
+| Secret Manager Admin | Creating each deployment's two secrets, letting its VM read them, and deleting them |
+| Service Account Admin | Creating and deleting one service account per deployment, which the VM runs as |
+| Service Account User | Attaching that service account to the VM |
+
+These roles cover the whole project, which is why a project just for OpenHarness is the safer choice. OpenHarness only acts on what it creates: everything has a name that starts with `oh`, and the VMs, disks and secrets carry the label `openharness-connection` with this connection's ID.
+
+Each deployment's own service account (`oh<hash>@<project>.iam.gserviceaccount.com`) can read only that deployment's two secrets, and nothing else.
+
+## Verify and check again
+
+**Verify** exchanges a fresh token, acts as the deployer service account, and makes read-only calls: it reads the default region, finds the `openharness` network, and lists secrets (which also proves Secret Manager is on). If it fails, the error from Google shows on the connection and its status is **failed**; fix the cause and select **Verify** again.
+
+On a verified connection, **Check again** repeats the test.
+
+If an organization policy doesn't allow the default region, select **Edit** and pick one it allows. The same identity is checked there straight away.
+
+## Update the setup
+
+If a deployment fails with **Missing permission in your cloud account**, or an API isn't turned on, run the setup script again:
+
+1. On the verified connection, select **Download the setup script**.
+2. Run it in Cloud Shell as before.
+3. Select **Retry** on the failed deployment.
+
+## Remove the connection
+
+<Steps>
+<Step>
+
+Remove its deployments first. A connection with live deployments can't be removed. See [Manage a deployment](/ship/manage#remove).
+
+</Step>
+<Step>
+
+On the connection, select **Remove** and confirm. OpenHarness stops using the project.
+
+</Step>
+<Step>
+
+Delete the provider and the deployer service account, so nothing in the project trusts OpenHarness any more. The commands are also at the end of the setup script:
+
+```bash
+gcloud iam workload-identity-pools providers delete oh-<id> \
+  --location=global --workload-identity-pool=openharness
+gcloud iam service-accounts delete oh-deployer-<id>@<project>.iam.gserviceaccount.com
+```
+
+The `openharness` pool and network are shared by every connection to the project; delete them too when none is left.
+
+</Step>
+</Steps>
+
+<Callout type="info">
+  Google keeps a deleted workload identity provider for 30 days, and its name can't be reused in that time. A new connection always gets a new name, so this only matters if you run an old connection's script again.
+</Callout>

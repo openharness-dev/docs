@@ -38,9 +38,9 @@ Roll back appears only once a deployment has been updated, and works on an `acti
 
 ## Pause and resume
 
-**Actions → Pause** stops the server. The endpoint stops answering until you resume. The disk, secrets and API keys are kept, and the confirmation shows what the deployment costs while paused. See [Costs](/ship/costs).
+**Actions → Pause** stops the server (on Azure, it deallocates the VM, so compute isn't billed). The endpoint stops answering until you resume. The disk, secrets and API keys are kept, and the confirmation shows what the deployment costs while paused. See [Costs](/ship/costs).
 
-**Actions → Resume** starts the server again. AWS gives a stopped server a new public IP address when it starts, so OpenHarness points the endpoint's DNS name at it and waits for the agent to answer. The endpoint answers again within a minute or two.
+**Actions → Resume** starts the server again. On AWS and Google Cloud a stopped server gets a new public IP address when it starts, so OpenHarness points the endpoint's DNS name at it; on Azure the server keeps its static address. Then OpenHarness waits for the agent to answer. The endpoint answers again within a minute or two.
 
 You can pause an `active` deployment and resume a `paused` one.
 
@@ -52,7 +52,7 @@ You can pause an `active` deployment and resume a `paused` one.
 
 To change the server size, open the **Settings** tab and use **Server size**. Pick a size, and the panel shows the new monthly estimate next to the current one. Select **Resize** and confirm.
 
-A new server of the chosen size takes over before the current one is removed. You can resize an `active` or `failed` deployment. The sizes are listed in [Deploy to AWS](/ship/deploy#create-a-deployment).
+A new server of the chosen size takes over before the current one is removed. You can resize an `active` or `failed` deployment. The sizes are listed in [Deploy](/ship/deploy#create-a-deployment).
 
 ## Over your plan's limit
 
@@ -60,15 +60,20 @@ After your organization moves to a smaller plan, deployments over its limit keep
 
 ## Remove
 
-**Actions → Remove deployment** stops the agent and deletes everything the deployment created in your AWS account: the server, its disk, the security group, the launch template, the instance role and profile, and both secrets, including your model keys. It also deletes the endpoint's DNS record. To confirm, type the deployment's name.
+**Actions → Remove deployment** stops the agent and deletes everything the deployment created in your cloud account (see [what gets created](/ship/deploy#what-gets-created-in-your-account)): the server, its disk, its network rules, its identity, and both secrets, including your model keys. It also deletes the endpoint's DNS record. To confirm, type the deployment's name.
 
-The status goes to `destroying`, then `destroyed`. The secrets are deleted without a recovery window, so they can't be restored. A removed deployment stays in the list for its history, and its environment is free to deploy again.
+The status goes to `destroying`, then `destroyed`. On AWS and Google Cloud the secrets are deleted without a recovery window, so they can't be restored; on Azure the key vault stays in soft delete for 7 days, then it's gone. A removed deployment stays in the list for its history, and its environment is free to deploy again.
 
 If the removal fails, the deployment shows **failed** at **Removing resources**. Select **Retry** to remove it again.
 
-### Check AWS afterwards
+### Check your cloud afterwards
 
-Everything a deployment creates is tagged `openharness:deployment` with the deployment's ID (the last part of its page URL in the app). To confirm nothing is left, run these in the deployment's region:
+Everything a deployment creates is marked with the deployment's ID (the last part of its page URL in the app). To confirm nothing is left:
+
+<Tabs items={["AWS", "Google Cloud", "Azure"]}>
+<Tab value="AWS">
+
+Run these in the deployment's region:
 
 ```bash
 # Instances (terminated ones stay listed by AWS for about an hour)
@@ -86,4 +91,28 @@ aws iam list-roles --path-prefix /openharness/
 
 The last two list what's left for every deployment on your connections, not just this one.
 
-To disconnect the AWS account entirely, see [Remove the connection](/ship/connect-aws#remove-the-connection).
+</Tab>
+<Tab value="Google Cloud">
+
+```bash
+gcloud compute instances list --project <project> \
+  --filter="labels.openharness-deployment=<deployment-id>"
+gcloud secrets list --project <project> \
+  --filter="labels.openharness-deployment=<deployment-id>"
+gcloud compute firewall-rules list --project <project> --filter="name~^oh-"
+```
+
+The last one lists every deployment's firewall rule, not just this one.
+
+</Tab>
+<Tab value="Azure">
+
+```bash
+az resource list --resource-group openharness-<id> \
+  --tag openharness:deployment=<deployment-id> -o table
+```
+
+</Tab>
+</Tabs>
+
+To disconnect a cloud account entirely, see Remove the connection for [AWS](/ship/connect-aws#remove-the-connection), [Google Cloud](/ship/connect-gcp#remove-the-connection) or [Azure](/ship/connect-azure#remove-the-connection).

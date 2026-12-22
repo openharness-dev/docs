@@ -43,6 +43,7 @@ By default the binary listens on `127.0.0.1:8080`, unless the spec sets another 
     AWS_REGION: { type: "string", description: "Region for an aws-sm: secret given by name. Not needed with a full ARN, or on EC2." },
     AWS_DEFAULT_REGION: { type: "string", description: "Used when AWS_REGION isn't set." },
     AWS_ACCESS_KEY_ID: { type: "string", description: "With AWS_SECRET_ACCESS_KEY (and AWS_SESSION_TOKEN for temporary credentials): credentials for aws-sm: sources. Without them, the instance role is used on EC2." },
+    AZURE_CLIENT_ID: { type: "string", description: "For azure-kv: sources: the client ID of the user-assigned managed identity to read with. Without it, the VM's system-assigned identity is used." },
   }}
 />
 
@@ -92,6 +93,8 @@ Instead of setting secrets as environment variables, you can point the binary at
 | Source | Reads |
 |---|---|
 | `aws-sm:<ARN or name>` | An AWS Secrets Manager secret's value. Credentials come from `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` if set, else from the EC2 instance role (IMDSv2). The region comes from the ARN, else `AWS_REGION` or `AWS_DEFAULT_REGION`, else the instance's region. |
+| `gcp-sm:projects/<project>/secrets/<id>` | The latest version of a Google Secret Manager secret, read with the VM's service account (from the Compute Engine metadata server). |
+| `azure-kv:<vault>/<secret>` | An Azure Key Vault secret's current value, read with the VM's managed identity (from the Azure instance metadata service); `AZURE_CLIENT_ID` picks a user-assigned one. |
 | `file:<path>` | A JSON file. |
 
 ```bash
@@ -137,4 +140,4 @@ openharness-agent --host 127.0.0.1 --port 8080 \
   --secrets aws-sm:<platform secret ARN>,aws-sm:<model key secret ARN>
 ```
 
-with `AWS_REGION` set to the deployment's region and `OPENHARNESS_DRAIN_SECONDS=5`. HTTPS is handled in front of it. It always requires API keys, read from the platform secret, whatever auth mode the spec sets. See [Deploy to AWS](/ship/deploy).
+with `AWS_REGION` set to the deployment's region and `OPENHARNESS_DRAIN_SECONDS=5`. On Google Cloud the sources are `gcp-sm:` secrets; on Azure they're `azure-kv:<vault>/platform,azure-kv:<vault>/env`, with `AZURE_CLIENT_ID` set to the deployment's managed identity. HTTPS is handled in front of it. It always requires API keys, read from the platform secret, whatever auth mode the spec sets. See [Deploy](/ship/deploy).

@@ -1,26 +1,29 @@
 ---
 title: Costs
-description: What a deployment costs in your own AWS account, how the in-app estimate works, and what a paused deployment costs.
+description: What a deployment costs in your own AWS, Google Cloud or Azure account, how the in-app estimate works, and what a paused deployment costs.
 ---
 
-A deployment runs in your AWS account, so **AWS bills you directly** for what it creates. OpenHarness doesn't resell or mark up AWS. Your model provider bills you directly too. For what OpenHarness itself charges, see [Plans and billing](/account/plans-and-billing).
+A deployment runs in your own cloud account, so **your cloud bills you directly** for what it creates. OpenHarness doesn't resell or mark up AWS, Google Cloud or Azure. Your model provider bills you directly too. For what OpenHarness itself charges, see [Plans and billing](/account/plans-and-billing).
 
-## What you pay AWS for
+## What you pay for
 
-| Item | What it is | Billed |
-|---|---|---|
-| Server | One EC2 instance of the size you chose | Per hour while running |
-| Disk | 20 GB gp3 volume | Per GB-month, running or stopped |
-| Public IPv4 address | The server's public address | Per hour while running ($0.005) |
-| Secrets Manager | Two secrets: platform and model keys | $0.40 per secret per month |
+| Item | AWS | Google Cloud | Azure | Billed |
+|---|---|---|---|---|
+| Server | One EC2 instance | One Compute Engine VM | One virtual machine | Per hour while running |
+| Disk | 20 GB gp3 | 20 GB balanced persistent disk | 30 GB Standard SSD (E4) | Per month, running or stopped |
+| Public IPv4 address | $0.005 an hour | $0.005 an hour | $0.005 an hour (static) | AWS and Google: while running; Azure: always |
+| Secrets | Secrets Manager: $0.40 per secret a month, two secrets | Secret Manager: $0.06 per active version a month, two versions | Key Vault: no monthly charge, only operations | Per month |
 
 During an update, roll back, restart or resize, a second server runs next to the first for a few minutes, so you pay for both for that time.
 
 ## The estimate in the app
 
-The **New deployment** form, the deployment's **Overview** tab, and the resize panel show an **Estimated AWS cost**: each item above for your region and server size, and a monthly total. It assumes the server runs all month (730 hours) at AWS on-demand prices for Linux, in USD, before tax, free tier and credits. The app shows the date of the prices it uses.
+The **New deployment** form, the deployment's **Overview** tab, and the resize panel show an estimated cost: each item above for your cloud, region and server size, and a monthly total. It assumes the server runs all month (730 hours) at on-demand list prices for Linux, in USD, before tax, free tier and credits. The app shows the date of the prices it uses.
 
-For example, in `us-east-1`:
+<Tabs items={["AWS", "Google Cloud", "Azure"]}>
+<Tab value="AWS">
+
+In `us-east-1`:
 
 | Server size | Server | Disk | IPv4 | Secrets | Per month |
 |---|---|---|---|---|---|
@@ -31,18 +34,54 @@ For example, in `us-east-1`:
 | `t3.small` | $15.18 | $1.60 | $3.65 | $0.80 | **$21.23** |
 | `t3.medium` | $30.37 | $1.60 | $3.65 | $0.80 | **$36.42** |
 
-Prices differ by region; the app shows the numbers for yours. The ARM (`t4g`) sizes cost less than the x86-64 (`t3`) sizes with the same memory.
+The ARM (`t4g`) sizes cost less than the x86-64 (`t3`) sizes with the same memory.
+
+</Tab>
+<Tab value="Google Cloud">
+
+In `us-central1`:
+
+| Server size | Server | Disk | IPv4 | Secrets | Per month |
+|---|---|---|---|---|---|
+| `e2-micro` | $6.11 | $2.00 | $3.65 | $0.12 | **$11.88** |
+| `e2-small` | $12.23 | $2.00 | $3.65 | $0.12 | **$18.00** |
+| `e2-medium` | $24.46 | $2.00 | $3.65 | $0.12 | **$30.23** |
+
+Google's free tier (one `e2-micro` in some US regions, the first six secret versions) can lower this; the estimate leaves it out.
+
+</Tab>
+<Tab value="Azure">
+
+In `eastus`:
+
+| Server size | Server | Disk | IPv4 | Per month |
+|---|---|---|---|---|
+| `Standard_B2pts_v2` | $6.13 | $2.40 | $3.65 | **$12.18** |
+| `Standard_B2pls_v2` | $24.53 | $2.40 | $3.65 | **$30.58** |
+| `Standard_B2ats_v2` | $6.86 | $2.40 | $3.65 | **$12.91** |
+| `Standard_B2als_v2` | $27.45 | $2.40 | $3.65 | **$33.50** |
+
+</Tab>
+</Tabs>
+
+Prices differ by region; the app shows the numbers for yours.
 
 ### Not included
 
-- **Data sent out to the internet.** The first 100 GB a month is free, then about $0.09 per GB.
-- **CPU use above the server's baseline.** `t3` and `t4g` instances are burstable; sustained high CPU is billed extra.
-- **Secrets Manager API calls.** The agent reads its two secrets every 5 minutes, which is a small number of calls.
+- **Data sent out to the internet.** On AWS and Azure the first 100 GB a month is free, then it's billed per GB (about $0.09 on AWS); Google Cloud bills it per GB.
+- **CPU use above the server's baseline.** The AWS `t3` and `t4g` sizes are burstable, and sustained high CPU is billed extra. Google's `e2` shared-core and Azure's B-series sizes are burstable too, but slow down instead of billing more.
+- **Secret reads.** The agent reads its two secrets every 5 minutes, about 17,000 reads a month: a few cents on each cloud.
 - **Your model provider's charges.**
 
 ## When paused
 
-A paused deployment's server is stopped. AWS doesn't bill a stopped instance for compute, and it gives up its public IPv4 address. You still pay for the **disk and the two secrets**: about $2.40 a month in `us-east-1`. The pause confirmation and the Overview tab show the amount for your region.
+A paused deployment's server is stopped, so compute isn't billed. What's left:
+
+- **AWS:** the disk and the two secrets, about $2.40 a month in `us-east-1`. The server gives up its public IPv4 address.
+- **Google Cloud:** the disk and the two secret versions, about $2.12 a month in `us-central1`. The server gives up its public IPv4 address.
+- **Azure:** the disk and the static public IPv4 address, which the server keeps, about $6.05 a month in `eastus`.
+
+The pause confirmation and the Overview tab show the amount for your region.
 
 ## When failed or removed
 

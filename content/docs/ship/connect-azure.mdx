@@ -1,0 +1,134 @@
+---
+title: Connect an Azure subscription
+description: Let OpenHarness deploy into your own Azure subscription with one Cloud Shell script, short-lived tokens, and access to one resource group only.
+---
+
+Deployments can run in **your** Azure subscription. To allow that, you run one setup script in Azure Cloud Shell. It creates a managed identity that OpenHarness can sign in as with short-lived tokens, through workload identity federation, and lets it manage one resource group. No client secrets or certificates are created, shared or stored.
+
+## Before you start
+
+You need:
+
+- an **owner** or **admin** role in your OpenHarness organization;
+- an Azure **subscription ID** (a GUID);
+- the **Owner** role on that subscription, to run the setup script (it registers resource providers and assigns a role).
+
+## Connect
+
+<Steps>
+<Step>
+
+### Add the connection
+
+In the app, open **Cloud accounts**. Under **Connect a cloud account**, choose **Azure**, then fill in:
+
+- **Name**: anything that helps you recognize it, such as `Production Azure`.
+- **Subscription ID**: the subscription's ID.
+- **Default region**: where the script creates the resource groups, and the region a new deployment starts with. You can pick another region per deployment.
+
+Select **Add connection**. The connection appears with the status **pending**.
+
+</Step>
+<Step>
+
+### Run the setup script
+
+On the connection, select **Download the setup script**. It downloads `openharness-azure-<id>.sh`, a script made for this connection only. Read it first: it only creates what's listed below.
+
+Open **Cloud Shell** (Bash) in the Azure portal, upload the script (**Manage files → Upload**), and run it:
+
+```bash
+bash openharness-azure-<id>.sh
+```
+
+The script is safe to run again. It:
+
+1. registers the resource providers it needs: `Microsoft.Compute`, `Microsoft.Network`, `Microsoft.KeyVault` and `Microsoft.ManagedIdentity`;
+2. creates the resource group `openharness-<id>`, where deployments go;
+3. creates the resource group `openharness-<id>-identity`, and in it the user-assigned managed identity `oh-deployer-<id>`;
+4. adds a federated credential to that identity that trusts OpenHarness's token issuer, `https://app.openharness.tech/oidc`, only for this connection;
+5. gives the identity the **Contributor** role on `openharness-<id>`, and nothing else.
+
+</Step>
+<Step>
+
+### Paste the identity
+
+The script ends by printing one line, your tenant ID and the identity's client ID:
+
+```text
+00000000-0000-0000-0000-000000000000/00000000-0000-0000-0000-000000000000
+```
+
+Paste it into the connection and select **Verify**. A new role assignment can take a minute to apply; if the first check fails, try again shortly.
+
+</Step>
+</Steps>
+
+When the check passes, the connection shows **verified** and you can [deploy](/ship/deploy) to it.
+
+## How the connection works
+
+The federated credential accepts only tokens from OpenHarness's issuer with the audience `api://AzureADTokenExchange` and the subject `org:<your org>:connection:<this connection>`. A token for another connection, or another organization, is refused.
+
+When OpenHarness needs to act in your subscription (to verify the connection, deploy, update, pause, save model keys, or remove a deployment), it signs a fresh token for that one job. The token is valid for **5 minutes**. Microsoft Entra ID exchanges it for an access token for the managed identity. OpenHarness holds no long-lived Azure credentials.
+
+## What the identity can and can't do
+
+The identity is a **Contributor** on the resource group `openharness-<id>` only. There it creates each deployment's VMs, disks, network, public IP addresses, key vault and managed identity, all tagged `openharness:connection` with this connection's ID.
+
+It can't:
+
+- see or change anything outside `openharness-<id>`, including its own resource group;
+- assign roles on Azure resources, or grant access outside that resource group.
+
+Each deployment's own managed identity can read only that deployment's key vault, and nothing else. The vault's access policy lets only that identity read secrets: the deployer writes them through Azure Resource Manager, which never returns a secret's value.
+
+<Callout type="info">
+  As a Contributor on the resource group, the deployer identity could technically change a vault's access policy and then read your model key secret. OpenHarness doesn't: it only writes that secret when you save keys from the app. See [Model keys](/ship/model-keys).
+</Callout>
+
+## Verify and check again
+
+**Verify** signs in as the managed identity with a fresh token and reads the resource group `openharness-<id>`. If it fails, the error from Azure shows on the connection and its status is **failed**; fix the cause and select **Verify** again.
+
+On a verified connection, **Check again** repeats the test.
+
+If a policy doesn't allow the default region for new deployments, select **Edit** and pick one it allows. The same identity is checked there straight away.
+
+## Update the setup
+
+If a deployment fails with **Missing permission in your cloud account**, or a resource provider isn't registered, run the setup script again:
+
+1. On the verified connection, select **Download the setup script**.
+2. Run it in Cloud Shell as before.
+3. Select **Retry** on the failed deployment.
+
+## Remove the connection
+
+<Steps>
+<Step>
+
+Remove its deployments first. A connection with live deployments can't be removed. See [Manage a deployment](/ship/manage#remove).
+
+</Step>
+<Step>
+
+On the connection, select **Remove** and confirm. OpenHarness stops using the subscription.
+
+</Step>
+<Step>
+
+Delete both resource groups, so the identity goes away too:
+
+```bash
+az group delete --name openharness-<id>
+az group delete --name openharness-<id>-identity
+```
+
+</Step>
+</Steps>
+
+<Callout type="info">
+  Azure keeps a deleted key vault for 7 days (soft delete) before it's gone for good. It costs nothing in that time, and its name isn't reused: every deployment gets a new vault.
+</Callout>

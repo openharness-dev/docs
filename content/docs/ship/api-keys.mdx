@@ -49,7 +49,7 @@ In the **API keys** tab, select **Revoke** next to the key and confirm. Callers 
 ## How keys are stored and checked
 
 - OpenHarness stores only each key's **SHA-256 hash**, never the key itself. That's why it's shown once.
-- When you create or revoke a key, OpenHarness writes the hashes of all active keys to the deployment's platform secret in your AWS account (`openharness/<id>/<name>/platform`).
+- When you create or revoke a key, OpenHarness writes the hashes of all active keys to the deployment's platform secret in your cloud account (on AWS, `openharness/<id>/<name>/platform`).
 - The agent re-reads that secret every 5 minutes. For each request, it hashes the bearer token and compares it with every active hash in constant time.
 
 So a new key starts working, and a revoked key stops working, within about 5 minutes, without a restart. If the deployment isn't `active` when you change keys (for example, it's paused or updating), the next deploy writes the current keys.
