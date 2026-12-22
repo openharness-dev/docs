@@ -31,7 +31,7 @@ This page explains how OpenHarness handles your cloud account, your keys and you
 
 ## Your conversations
 
-Your agent's conversations stay between your agent, your users and your model provider. A deployed agent sends OpenHarness a heartbeat every 5 minutes with **counters only**: requests, errors, tokens and response-time counts, plus its version and whether it's ready. Never prompts, answers, tool arguments or user identifiers. See [Metrics](/operate/metrics).
+Your agent's conversations stay between your agent, your users and your model provider. A deployed agent sends OpenHarness a heartbeat every 5 minutes with **counters only**: requests, errors, tokens and response-time counts, plus its version and whether it's ready. It also sends a **trace** of each request's steps: which model and tools it used (by the names in your spec), how long each step took, token counts, and whether a step failed (as a category, never the error message). Never prompts, answers, tool arguments or results, or user identifiers. See [Metrics](/operate/metrics) and [Traces](/operate/traces).
 
 Alert emails contain the harness name, environment, a short status and a link. Never prompts, keys or request contents. They go only to members of your organization with a verified email address.
 

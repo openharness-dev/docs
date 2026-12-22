@@ -3,7 +3,7 @@ title: Manage a deployment
 description: Update to a new version without downtime, roll back, pause and resume, restart, resize, and remove a deployment.
 ---
 
-Every change on this page starts from the deployment's page in **Deployments**. Most are in the **Actions** menu at the top right. Each one asks you to confirm, and each is recorded in the **Events** tab and your organization's audit log.
+Every change on this page starts from the deployment's page in **Deployments**. Pause, resume, restart and remove are in the **Actions** menu at the top right; the version and the server size are on the **Settings** tab. Each one asks you to confirm, and each is recorded in the **Events** tab and your organization's audit log.
 
 You need a role that can deploy to the deployment's environment: developers for dev and staging, owners and admins for production. Changes can't start while another one is running; wait until the status settles.
 
@@ -20,21 +20,29 @@ The endpoint address, API keys, model keys and secrets stay the same.
 
 If the new server doesn't become healthy, the deployment fails at **Waiting for the agent to start** and the previous server **keeps serving**. Fix the cause and select **Retry**, or roll back. If the switch worked but the old server couldn't be removed, the deployment fails at the cleanup step while serving from the new server; **Retry** removes the old one.
 
-## Update to a new version
+## Change the version
+
+The **Version** card on the deployment's **Settings** tab shows which version the deployment runs, which version its environment points at, and the one it ran before. When the environment points at a version the deployment doesn't run yet, the page header says so too (for example, "production points at v3"), and links to the card.
+
+Every change here replaces the server as described above. They work on an `active` or `failed` deployment; resume a paused one first.
+
+### Update to a new version
 
 A deployment runs the version its environment points at. To ship a new version:
 
 1. Save the version, then **Promote** the environment to it on the harness page. See [Versions and environments](/concepts/versions-and-environments).
-2. Open the deployment. A panel says the environment now points at the new version.
+2. Open the deployment's **Settings** tab. The Version card says the environment points at a version that isn't deployed yet.
 3. Select **Update to v&lt;n&gt;** and confirm.
 
-The status goes to `updating` while the new server takes over, then back to `active`. Update works on an `active` or `failed` deployment. A paused deployment must be resumed first.
+The status goes to `updating` while the new server takes over, then back to `active`.
 
-## Roll back
+### Roll back
 
-After an update, **Actions → Roll back to v&lt;n&gt;** returns to the version the deployment ran before. It points the environment back at that version too, so the harness page and the deployment agree. The new server takes over the same way as an update.
+After an update, **Roll back to v&lt;n&gt;** on the Version card returns to the version the deployment ran before. It points the environment back at that version too, so the harness page and the deployment agree. It appears only once a deployment has been updated.
 
-Roll back appears only once a deployment has been updated, and works on an `active` or `failed` deployment.
+### Run another version
+
+To run any saved version, pick it under **Run another version** on the Version card and select **Run v&lt;n&gt;**. If the environment points at another version, it's pointed at this one first, as **Promote** does on the harness page, then the deployment updates to it. Pointing an environment at a version needs a role that can edit the harness.
 
 ## Pause and resume
 

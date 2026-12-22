@@ -14,6 +14,7 @@ The agent runs on a server **in your own cloud account**, created and managed by
 - **An HTTPS endpoint** at `https://<name>.run.openharness.tech`, serving the [agent API](/reference/agent-api).
 - **API keys** for that endpoint, shown once and stored only as a hash. See [API keys](/ship/api-keys).
 - **Metrics and alerts** from the agent's heartbeats, which carry counts only (requests, errors, tokens, response times), never prompts or answers. See [Metrics](/operate/metrics) and [Alerts](/operate/alerts).
+- **Traces** of each request's steps (model calls, tools, guardrails and their timings), without any conversation content. See [Traces](/operate/traces).
 - **Changes without downtime:** update to a new version, roll back, restart or resize, and the new server takes over before the old one goes. See [Manage deployments](/ship/manage).
 
 ## Statuses
