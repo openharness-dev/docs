@@ -17,11 +17,11 @@ Plans are **per organization**. Your cloud and model costs aren't part of them: 
 | Price | $0 | $19 per month, or $190 per year | $79 per month, or $790 per year | [Contact us](mailto:contact@openharness.tech) |
 | Members | 1 | Up to 3 | 10 included, then $10 per month each | Unlimited |
 | Active deployments | 1, dev environment only | 3 included, any environment, then $9 per month each | 10 included, then $7 per month each | Volume pricing |
-| Metrics history | 7 days | 30 days | 90 days | Custom |
+| Metrics and [traces](/operate/traces) history | 7 days | 30 days | 90 days | Custom |
 | [Single sign-on](/account/single-sign-on) | | | | OIDC and SAML |
 | Support | | Email | Priority email | Support agreement |
 
-Every plan includes unlimited harnesses and versions, test instances in the browser, and [email alerts](/operate/alerts).
+Every plan includes unlimited harnesses and versions, test instances in the browser, and [email alerts](/operate/alerts). Traces are kept for at most 90 days on every plan, Enterprise included.
 
 **Enterprise** adds single sign-on (SSO), an uptime and support agreement, and invoice billing. Email [contact@openharness.tech](mailto:contact@openharness.tech).
 
@@ -36,7 +36,7 @@ Deployments and members beyond your plan's included number are charged on the **
 Owners and members with the **billing** role manage the plan under **Organization → Billing**. It shows:
 
 - the plan, and when it renews or ends;
-- what the organization uses against the plan: active deployments, members, and how much metrics history it keeps;
+- what the organization uses against the plan: active deployments, members, and how much metrics and traces history it keeps;
 - **Subscribe** buttons (monthly or yearly), or **Manage billing** once you subscribe.
 
 **Manage billing** opens the customer portal of Polar, our payment partner, where you change plans, update the payment method, download invoices and receipts, or cancel. See [Organizations and roles](/account/organizations-and-roles) for the billing role.
@@ -63,7 +63,7 @@ When the smaller plan applies (after cancelling, when a trial ends, or after a f
 
 - **Deployments keep running.** Those over the new plan's limit are **frozen**: they keep serving requests, but can't be updated, rolled back, restarted or resized. The oldest deployments the plan allows stay changeable; on Free, that is one deployment in dev. Pause or remove others, or upgrade, to change the frozen ones. Pausing, removing and API keys always work. The Billing tab says how many are over the limit.
 - **Members stay.** If there are more than the plan allows, nobody new can be invited or join until there are fewer.
-- **Metrics:** the charts go back as far as the plan keeps.
+- **Metrics and traces:** the charts and traces go back as far as the plan keeps. Traces are stored for up to 90 days whatever the plan, so upgrading shows older ones again.
 
 ## Failed payments
 
